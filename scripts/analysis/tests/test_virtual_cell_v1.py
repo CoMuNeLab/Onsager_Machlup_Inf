@@ -32,8 +32,12 @@ from inference_pipeline.inference.baselines import (
 )
 from inference_pipeline.inference.pt_sherman_morrison import (
     _init_caches,
+    _init_caches_cpn,
     _eval_3gemv_line_numba,
+    _eval_3gemv_line_cpn,
     _apply_rank1_update_numba,
+    _apply_rank1_update_cpn,
+    _gibbs_move_with_sbm_scalars,
     _freivalds_check_and_resync,
     _build_nested_block_state,
     _project_to_grid,
@@ -44,6 +48,10 @@ from inference_pipeline.inference.pt_sherman_morrison import (
     compute_exact_energy,
     run_pt_sherman_morrison,
     run_nonlinear_da_refinement,
+)
+from inference_pipeline.data_generation.anndata_loader import (
+    load_multicontext_perturb_anndata,
+    make_synthetic_perturb_anndata,
 )
 from inference_pipeline.inference.priors import (
     simulate_unary_assay,
@@ -419,8 +427,120 @@ def test_v2_incremental_energy_tracking():
     assert diff < 1e-8
 
 
+def test_v3_cpn_and_l2_exactness():
+    """Test 5f: CPN 3-GEMV exactness, fused SBM Gibbs move, and lam_w_l2 3-node enumeration."""
+    import itertools
+    rng = np.random.default_rng(55)
+    N, C = 6, 2
+    seen = np.array([0, 2, 4])
+    P = len(seen)
+    W = rng.normal(0.0, 0.3, size=(N, N))
+    np.fill_diagonal(W, 0.0)
+    S_ctx = rng.uniform(0.1, 0.24, size=(C, N))
+    Y_ctx = rng.normal(0.0, 0.08, size=(C, N, P))
+    T_ctx = rng.uniform(0.5, 4.0, size=(C, N, P))
+    for c in range(C):
+        for p, k in enumerate(seen):
+            T_ctx[c, k, p] = 0.0
+    dx_diag = -rng.uniform(0.25, 0.55, size=(C, P))
+    w_grid = np.linspace(-2.0, 2.0, 9)
+
+    G0, GtS0, Yt0, A0, D0, F0 = _init_caches(W, S_ctx, Y_ctx, T_ctx, seen)
+    T_cpn, G1, GtS1, Yt1, A1, D1, F1 = _init_caches_cpn(W, S_ctx, Y_ctx, T_ctx, seen)
+    dl0, al0, de0 = _eval_3gemv_line_numba(1, 3, W[3, 1], w_grid, S_ctx, G0, GtS0, Yt0, T_ctx, seen, dx_diag, A0, D0, F0, 1e-4)
+    dl1, al1, de1 = _eval_3gemv_line_cpn(1, 3, W[3, 1], w_grid, S_ctx, G1, GtS1, Yt1, T_cpn, seen, dx_diag, A1, D1, F1, 1e-4)
+    mask = np.isfinite(dl0) & np.isfinite(dl1)
+    assert np.all(np.isfinite(dl0) == np.isfinite(dl1))
+    diff_cpn = float(np.max(np.abs(dl0[mask] - dl1[mask])))
+    print(f"[5f-a] CPN vs legacy 3-GEMV max diff = {diff_cpn:.3e}")
+    assert diff_cpn < 1e-12
+
+    # Verify fused SBM Gibbs move keeps E_track exact vs compute_exact_energy
+    Wp, W_idx, counts, E_val = _project_to_grid(W, w_grid, S_ctx)
+    zero_idx = int(np.argmin(np.abs(w_grid)))
+    grid_abs = np.abs(w_grid)
+    grid_sidx = np.array([_sign_idx_from_val(w) for w in w_grid], dtype=np.int64)
+    T_cpn, G_c, GtS_c, Yt_c, A_c, D_c, F_c = _init_caches_cpn(Wp, S_ctx, Y_ctx, T_ctx, seen)
+    g_sbm, ns, bs0, ea = _build_nested_block_state(Wp)
+    e_lik = float(_eval_cached_lik_numba(G_c, A_c, D_c, F_c, seen, dx_diag))
+    e_mdl = float(_weight_mdl_energy(E_val, counts, grid_abs, 0.3, 0.0, 0.5, N * (N - 1), 0.2))
+    e_topo = float(ns.entropy())
+    E_track = np.array([e_lik, e_mdl, e_topo, 0.0], dtype=np.float64)
+    E_arr = np.array([E_val], dtype=np.int64)
+    p_u = np.zeros((N, N, 3), dtype=np.float64)
+    for u, v in [(0, 1), (1, 3), (2, 5), (4, 0), (3, 2)]:
+        old_i = int(W_idx[v, u])
+        old_nz = (old_i != zero_idx)
+        d_rem = float(bs0._state.modify_edge_dS(u, v, -1, ea)) if old_nz else 0.0
+        d_add = float(bs0._state.modify_edge_dS(u, v, 1, ea)) if not old_nz else 0.0
+        ch, _ = _gibbs_move_with_sbm_scalars(
+            u, v, old_i, float(Wp[v, u]), d_add, d_rem,
+            Wp, W_idx, counts, E_arr, w_grid, grid_abs, grid_sidx, zero_idx,
+            S_ctx, G_c, GtS_c, Yt_c, T_cpn, seen, dx_diag, A_c, D_c, F_c,
+            0.8, 0.3, 0.0, 0.5, 0.2, 1e-4, p_u, E_track, float(rng.random()),
+        )
+        if ch != old_i:
+            new_nz = (ch != zero_idx)
+            if (not old_nz) and new_nz:
+                bs0.modify_edge(u, v, 1)
+            elif old_nz and (not new_nz):
+                bs0.modify_edge(u, v, -1)
+    e_ref = compute_exact_energy(
+        Wp, w_grid, zero_idx, S_ctx, Y_ctx, T_ctx, seen, dx_diag,
+        lam_w=0.3, lam_edge=0.0, eps_prior=0.5, use_sbm=True, ns=ns, lam_w_l2=0.2,
+    )
+    diff_fused = abs(float(np.sum(E_track)) - e_ref)
+    print(f"[5f-b] Fused SBM Gibbs + lam_w_l2 E_track err = {diff_fused:.3e}")
+    assert diff_fused < 1e-8
+
+    # 3-node exact enumeration with lam_w_l2 = 0.2
+    w_small = np.array([-1.0, 0.0, 1.0])
+    z_idx = 1
+    W_true3 = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
+    S3 = np.array([[0.22, 0.24, 0.20], [0.18, 0.25, 0.22]])
+    seen3 = np.array([0, 1, 2])
+    dx3 = np.full((2, 3), -0.15)
+    Y3 = np.zeros((2, 3, 3))
+    T3 = np.zeros((2, 3, 3))
+    for c in range(2):
+        G = np.linalg.inv(np.eye(3) - S3[c, :, None] * W_true3)
+        for p, k in enumerate(seen3):
+            Y3[c, :, p] = dx3[c, p] * (G[:, k] / G[k, k])
+            T3[c, :, p] = 8.0
+            T3[c, k, p] = 0.0
+
+    epos = [(u, v) for v in range(3) for u in range(3) if u != v]
+    energies, edge_flags = [], []
+    for combo in itertools.product(range(3), repeat=6):
+        Wm = np.zeros((3, 3))
+        for (uu, vv), gi in zip(epos, combo):
+            Wm[vv, uu] = w_small[gi]
+        energies.append(compute_exact_energy(Wm, w_small, z_idx, S3, Y3, T3, seen3, dx3, lam_w=0.3, eps_prior=0.5, use_sbm=False, lam_w_l2=0.2))
+        edge_flags.append([1.0 if gi != z_idx else 0.0 for gi in combo])
+    energies = np.array(energies)
+    probs = np.exp(-(energies - np.min(energies)))
+    probs /= probs.sum()
+    exact_ep = probs @ np.array(edge_flags)
+
+    res_mcmc = run_pt_sherman_morrison(
+        list(S3), list(Y3), list(T3), seen3, list(dx3),
+        w_grid=w_small, n_replicas=4, beta_min=0.1, adapt_betas=False,
+        n_sweeps=300, burn_in=50, moves_per_sweep=12, rank2_swaps_per_sweep=4,
+        lam_w=0.3, eps_prior=0.5, lam_w_l2=0.2, use_sbm=False,
+        noise_scale_mode="fixed", noise_scale_fixed=1.0,
+        n_chains=2, seed=19,
+    )
+    mcmc_ep = np.array([res_mcmc["edge_prob"][vv, uu] for uu, vv in epos])
+    l1_err = float(np.mean(np.abs(mcmc_ep - exact_ep)))
+    print(f"[5f-c] 3-node exact vs MCMC (lam_w_l2=0.2): mean_abs_err={l1_err:.4f}")
+    assert l1_err < 0.05, f"L2 detailed balance check failed: {l1_err}"
+
+
 def test_v2_adaptive_nrpt_and_da():
-    """Test 8 & 9: Adaptive NRPT swap health + exact nonlinear DA-MH refinement."""
+    """Test 8 & 9: v3 Auto-beta_min Rao-Blackwellized NRPT + exact nonlinear DA-MH."""
+    import itertools
+    from scipy.special import gammaln
+
     ds = generate_asymmetric_perturb_dataset(
         N=10, C_train=3, n_seen=8, topology="scale_free", avg_deg=1.8,
         obs_noise=0.015, use_sde_cells=False, seed=33,
@@ -428,23 +548,155 @@ def test_v2_adaptive_nrpt_and_da():
     w_grid = np.linspace(-2.5, 2.5, 11)
     res = run_pt_sherman_morrison(
         ds["s_train"], ds["Y_train_obs"], ds["T_train"], ds["seen_targets"], ds["dx_diag_train"],
-        w_grid=w_grid, n_replicas=8, beta_min=0.01, adapt_betas=True, adapt_interval=10,
-        n_sweeps=80, burn_in=40, moves_per_sweep=60, rank2_swaps_per_sweep=6,
-        lam_w=0.3, eps_prior=0.5, use_sbm=True, noise_scale_mode="empirical_bayes",
+        w_grid=w_grid, n_replicas=20, beta_min=None, adapt_betas=True, adapt_interval=None,
+        n_sweeps=200, burn_in=100, moves_per_sweep=60, rank2_swaps_per_sweep=6,
+        lam_w=0.3, eps_prior=0.5, lam_w_l2=0.15, use_sbm=True, noise_scale_mode="empirical_bayes",
         n_chains=2, seed=33,
     )
-    sr = res["diagnostics"]["swap_rates"]
-    er = res["diagnostics"]["energy"]["max_rhat"]
-    print(f"[8] Adaptive NRPT: energy max_rhat={er:.3f}, swap_rates={[round(s,2) for s in sr]}, rank2_acc={res['diagnostics']['rank2_accepts']}")
-    assert res["diagnostics"]["mean_swap_rate"] >= 0.15
+    d = res["diagnostics"]
+    sr = d["swap_rates"]
+    er = d["energy"]["max_rhat"]
+    print(
+        f"[8a] v3 NRPT (beta_min={res['beta_min']:.2e}): E_rhat={er:.3f}, "
+        f"min_swap={d['min_swap_rate']:.2f}, mean_swap={d['mean_swap_rate']:.2f}, "
+        f"barrier={d['communication_barrier']:.2f}, round_trips={d['round_trips']}, "
+        f"swap_rates={[round(s,2) for s in sr]}"
+    )
+    assert er <= 1.05, f"NRPT energy max_rhat={er:.3f} > 1.05"
+    assert d["min_swap_rate"] >= 0.20, f"NRPT min_swap_rate={d['min_swap_rate']:.3f} < 0.20"
+    assert d["mean_swap_rate"] >= 0.45, f"NRPT mean_swap_rate={d['mean_swap_rate']:.3f} < 0.45"
+
+    res_bal = run_pt_sherman_morrison(
+        ds["s_train"], ds["Y_train_obs"], ds["T_train"], ds["seen_targets"], ds["dx_diag_train"],
+        w_grid=w_grid, n_replicas=10, beta_min=1.0, adapt_betas=False,
+        n_sweeps=40, burn_in=10, moves_per_sweep=20, swaps_per_sweep=4,
+        lam_w=0.3, eps_prior=0.5, lam_w_l2=0.15, use_sbm=False, n_chains=1, seed=1,
+    )
+    db = res_bal["diagnostics"]
+    print(f"[8b] Ballistic DEO sanity: round_trips={db['round_trips']}, mean_swap={db['mean_swap_rate']:.2f}")
+    assert db["round_trips"] >= 20 and db["mean_swap_rate"] >= 0.99
 
     W_ref, da_info = run_nonlinear_da_refinement(
         res["W_ensemble"][:6], ds["b_train"], ds["Y_train_obs"], ds["T_train"],
         ds["seen_targets"], ds["eta_train"], ds["s_train"], ds["dx_diag_train"],
-        w_grid=w_grid, n_steps=15, noise_scale=res["noise_scale"], seed=33,
+        w_grid=w_grid, lam_w=0.3, eps_prior=0.5, lam_w_l2=0.15, use_sbm=True,
+        n_steps=40, noise_scale=res["noise_scale"], seed=33,
     )
-    print(f"[9] Nonlinear DA-MH: stage1_acc={da_info['stage1_accepts']}, stage2_acc={da_info['stage2_accepts']}, cond_rate={da_info['stage2_cond_rate']:.3f}")
+    print(
+        f"[9a] Nonlinear DA-MH (N=10, SBM): stage1_acc={da_info['stage1_accepts']}, "
+        f"stage2_acc={da_info['stage2_accepts']}, cond_rate={da_info['stage2_cond_rate']:.3f}"
+    )
     assert W_ref.shape == (6, 10, 10) and np.all(np.isfinite(W_ref))
+    assert da_info["stage1_accepts"] > 0 and da_info["stage2_accepts"] > 0
+    assert da_info["stage2_cond_rate"] > 0.2
+
+    # [9b] Exact 3-node nonlinear posterior enumeration (all 3^6 = 729 states!)
+    w_small = np.array([-1.0, 0.0, 1.0])
+    z_idx = 1
+    W_true3 = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
+    b3_list = [np.array([0.45, 0.55, 0.40]), np.array([0.60, 0.35, 0.55])]
+    s3_list = [b * (1.0 - b) for b in b3_list]
+    seen3 = np.array([0, 1, 2])
+    eta3_list = [np.array([0.75, 0.70, 0.80]), np.array([0.70, 0.80, 0.75])]
+    dx3_list = [-e * b[seen3] for e, b in zip(eta3_list, b3_list)]
+    Y3_list, T3_list = [], []
+    for bc, ec in zip(b3_list, eta3_list):
+        Yc = np.zeros((3, 3))
+        Tc = np.full((3, 3), 10.0)
+        for p, k in enumerate(seen3):
+            xs = solve_nonlinear_fixed_point(W_true3, bc, ko_idx=int(k), eta=float(ec[p]), eps_b=0.05)
+            Yc[:, p] = xs - bc
+            Tc[k, p] = 0.0
+        Y3_list.append(Yc)
+        T3_list.append(Tc)
+
+    epos = [(u, v) for v in range(3) for u in range(3) if u != v]
+    nl_energies, edge_flags = [], []
+    grid_abs = np.abs(w_small)
+    for combo in itertools.product(range(3), repeat=6):
+        Wm = np.zeros((3, 3))
+        counts = np.zeros(3, dtype=np.int64)
+        E = 0
+        for (uu, vv), gi in zip(epos, combo):
+            Wm[vv, uu] = w_small[gi]
+            if gi != z_idx:
+                counts[gi] += 1
+                E += 1
+        lik = 0.0
+        for bc, Yc, Tc, ec in zip(b3_list, Y3_list, T3_list, eta3_list):
+            for p, k in enumerate(seen3):
+                xs, ok = solve_nonlinear_fixed_point(Wm, bc, ko_idx=int(k), eta=float(ec[p]), eps_b=0.05, return_status=True)
+                if not ok:
+                    lik = np.inf
+                    break
+                r = (xs - bc) - Yc[:, p]
+                lik += 0.5 * float(np.sum(Tc[:, p] * r * r))
+            if not np.isfinite(lik):
+                break
+        mdl = float(_weight_mdl_energy(E, counts, grid_abs, 0.3, 0.0, 0.5, 6, 0.1))
+        topo = float(gammaln(7.0) - gammaln(E + 1.0) - gammaln(7.0 - E))
+        nl_energies.append(lik + mdl + topo)
+        edge_flags.append([1.0 if gi != z_idx else 0.0 for gi in combo])
+    nl_energies = np.array(nl_energies)
+    p_exact = np.exp(-(nl_energies - np.min(nl_energies)))
+    p_exact /= p_exact.sum()
+    exact_nl_ep = p_exact @ np.array(edge_flags)
+
+    # Run long single-chain DA-MH trajectory starting from empty graph, collecting samples
+    W_cur = np.zeros((1, 3, 3))
+    samples = []
+    tot_s1 = tot_s2 = 0
+    for block in range(160):
+        W_cur, info = run_nonlinear_da_refinement(
+            W_cur, b3_list, Y3_list, T3_list, seen3, eta3_list, s3_list, dx3_list,
+            w_grid=w_small, lam_w=0.3, eps_prior=0.5, lam_w_l2=0.1, use_sbm=False,
+            n_steps=20, eps_b=0.05, noise_scale=1.0, seed=100 + block,
+        )
+        tot_s1 += info["stage1_accepts"]
+        tot_s2 += info["stage2_accepts"]
+        if block >= 20:
+            samples.append(W_cur[0].copy())
+    samples = np.array(samples)
+    da_ep = np.array([(samples[:, vv, uu] != 0).mean() for uu, vv in epos])
+    nl_err = float(np.mean(np.abs(da_ep - exact_nl_ep)))
+    print(f"[9b] 3-node exact nonlinear vs DA-MH: exact={exact_nl_ep.round(3)}, da={da_ep.round(3)}, mean_abs_err={nl_err:.4f}, s1={tot_s1}, s2={tot_s2}")
+    assert nl_err < 0.05, f"Exact nonlinear DA-MH failed: {nl_err}"
+
+
+def test_v3_anndata_loader():
+    """Test 10: End-to-end multi-context CIR-SDE AnnData adapter round-trip."""
+    from sklearn.metrics import roc_auc_score
+    from inference_pipeline.inference.baselines import fit_adjoint_linear_l1
+
+    ds = generate_asymmetric_perturb_dataset(
+        N=10, C_train=4, n_seen=8, topology="scale_free", avg_deg=2.0,
+        feedback_prob=0.10, use_sde_cells=False, seed=21,
+    )
+    adata = make_synthetic_perturb_anndata(ds, n_cells_per_pert=80, D_state=0.004, T_sim=8.0, dt=0.02, sparse_format=True, seed=21)
+    loaded = load_multicontext_perturb_anndata(adata, context_col="context", target_col="target", control_label="non-targeting")
+    assert loaded["N"] == 10 and loaded["C"] == 4 and len(loaded["seen_targets"]) == 8
+    for c in range(loaded["C"]):
+        assert np.all(np.isfinite(loaded["b_list"][c]))
+        assert np.all(np.isfinite(loaded["Y_list"][c]))
+        assert np.all(np.isfinite(loaded["T_list"][c]))
+        for p, k in enumerate(loaded["seen_targets"]):
+            assert loaded["T_list"][c][k, p] == 0.0
+
+    W_adj, _ = fit_adjoint_linear_l1(
+        loaded["s_list"], loaded["Y_list"], loaded["T_list"], loaded["seen_targets"], loaded["dx_diag_list"],
+        l1_reg=1.5, l2_reg=0.1, W_max=3.2, max_iter=150,
+    )
+    res = run_pt_sherman_morrison(
+        loaded["s_list"], loaded["Y_list"], loaded["T_list"], loaded["seen_targets"], loaded["dx_diag_list"],
+        w_grid=np.linspace(-3.0, 3.0, 25), n_replicas=10, beta_min=None,
+        n_sweeps=60, burn_in=30, moves_per_sweep=45, rank2_swaps_per_sweep=6,
+        lam_w=0.35, eps_prior=1.0, lam_w_l2=0.15, use_sbm=True,
+        W_inits=[W_adj, np.zeros((10, 10))], n_chains=2, seed=21,
+    )
+    mask = ~np.eye(10, dtype=bool)
+    auroc = float(roc_auc_score((ds["W_true"][mask] != 0).astype(int), np.abs(res["edge_prob"][mask])))
+    print(f"[10] AnnData CIR-SDE round-trip: AUROC={auroc:.3f}, beta_min={res['beta_min']:.2e}, EB_ns={res['noise_scale']:.4f}")
+    assert auroc > 0.85, f"AnnData loader round-trip AUROC={auroc:.3f} <= 0.85"
 
 
 def main():
@@ -453,10 +705,12 @@ def main():
     test_linear_and_ift_adjoint_gradients()
     test_engine1_steady_state_cpp()
     test_engine2_3gemv_exactness_and_detailed_balance()
+    test_v3_cpn_and_l2_exactness()
     test_v2_priors()
     test_v2_incremental_energy_tracking()
     test_v2_adaptive_nrpt_and_da()
-    print("\nALL VIRTUAL CELL V1 + V2 UNIT TESTS PASSED!")
+    test_v3_anndata_loader()
+    print("\nALL VIRTUAL CELL V1 + V2 + V3 UNIT TESTS PASSED!")
 
 
 if __name__ == "__main__":

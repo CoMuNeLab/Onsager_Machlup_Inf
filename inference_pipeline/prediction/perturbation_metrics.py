@@ -189,6 +189,8 @@ def evaluate_perturbation_response(Y_true, Y_pred, seen_targets=None, W_true=Non
 
     out = {
         "skill": skill,
+        "sse": sse,
+        "sst": sst,
         "rmse": rmse,
         "pearson": pearson,
         "spearman": spearman,
