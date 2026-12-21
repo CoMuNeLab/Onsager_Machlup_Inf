@@ -31,8 +31,13 @@ theta_true = read!("results/theta_true.bin", Array{Float64}(undef, 3))
 println("W_ensemble binary read complete.")
 
 # Perturbation target: Knockout Master Regulator
-# Read from command line arguments if provided, else default to 1 (Node 0 in Python)
-ko_idx = length(ARGS) > 0 ? parse(Int, ARGS[1]) : 1
+# Parse optional --legacy-no-factor2 flag and first non-flag integer arg (default 1 = Node 0 in Python)
+legacy_no_factor2 = "--legacy-no-factor2" in ARGS
+pos_args = [a for a in ARGS if !startswith(a, "--")]
+ko_idx = length(pos_args) > 0 ? parse(Int, pos_args[1]) : 1
+if legacy_no_factor2
+    println("WARNING: --legacy-no-factor2 active; using D_base = exp(theta[3]) for inferred ensemble.")
+end
 
 # Base setup for stationary state
 tspan = (0.0, 10.0) # Integrate longer to ensure steady state
@@ -78,9 +83,11 @@ function prob_func(prob, i, repeat)
     
     # Parameters
     # raw_theta[p, i] corresponds to Python's theta[i, p].
+    # gene_expr_ext.hh infers theta[2] = log(D_state) under sqrt(2 * D_state * x_safe) dW,
+    # whereas g! simulates sqrt(D_base * x_safe) dW, so D_base = 2 * D_state.
     d = exp(raw_theta[1, i])
     V = exp(raw_theta[2, i])
-    D_base = exp(raw_theta[3, i])
+    D_base = legacy_no_factor2 ? exp(raw_theta[3, i]) : 2.0 * exp(raw_theta[3, i])
     
     # Perturb the network (remove incoming/outgoing edges)
     W_pert = copy(W)
@@ -98,7 +105,8 @@ function prob_func_unpert(prob, i, repeat)
     W = permutedims(raw_W[:, :, i], (2, 1))
     d = exp(raw_theta[1, i])
     V = exp(raw_theta[2, i])
-    D_base = exp(raw_theta[3, i])
+    # D_base = 2 * D_state (see prob_func above).
+    D_base = legacy_no_factor2 ? exp(raw_theta[3, i]) : 2.0 * exp(raw_theta[3, i])
     
     p_new = (copy(W), d, V, D_base, 0) # ko=0 means no knockout
     remake(prob, p=p_new, u0=copy(u0_base))
@@ -123,6 +131,8 @@ W_true_pert = copy(W_true)
 W_true_pert[ko_idx, :] .= 0.0
 W_true_pert[:, ko_idx] .= 0.0
 
+# Note: Main_Pipeline.ipynb exports theta_true = [log(mean_d), log(mean_V), log(D_base)]
+# directly in the simulator's D_base convention (no factor of 2 needed here).
 p_true_pert = (W_true_pert, exp(theta_true[1]), exp(theta_true[2]), exp(theta_true[3]), ko_idx)
 p_true_unpert = (copy(W_true), exp(theta_true[1]), exp(theta_true[2]), exp(theta_true[3]), 0)
 

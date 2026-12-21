@@ -1,0 +1,260 @@
+{
+  "subset_A_N15_sf": {
+    "label": "Subset A: N=15 Asymmetric Scale-Free (Nonlinear CIR-SDE, Unseen Context)",
+    "meta": {
+      "N": 15,
+      "E": 30,
+      "reciprocity": 0.06666666666666667,
+      "seen": 11,
+      "unseen": 4
+    },
+    "results": [
+      {
+        "method": "Zero",
+        "auroc": NaN,
+        "auprc": NaN,
+        "seen_skill": 0.0,
+        "seen_direct_skill": 0.0,
+        "seen_indirect_skill": 0.0,
+        "seen_pds": 0.5,
+        "seen_dir_fid": 0.0,
+        "unseen_skill": 0.0,
+        "unseen_pds": 0.5
+      },
+      {
+        "method": "MeanShift",
+        "auroc": NaN,
+        "auprc": NaN,
+        "seen_skill": 0.7577905833220709,
+        "seen_direct_skill": 0.7692703478311703,
+        "seen_indirect_skill": -0.008570877415231548,
+        "seen_pds": 0.6454545454545455,
+        "seen_dir_fid": 1.0,
+        "unseen_skill": 0.0,
+        "unseen_pds": 0.5
+      },
+      {
+        "method": "Adjoint_L1",
+        "auroc": 0.6455555555555555,
+        "auprc": 0.4872858760320061,
+        "seen_skill": 0.9893973978466442,
+        "seen_direct_skill": 0.9951401066058807,
+        "seen_indirect_skill": 0.6060279768250743,
+        "seen_pds": 0.6454545454545455,
+        "seen_dir_fid": 1.0,
+        "unseen_skill": -1.7096499818407729,
+        "unseen_pds": 0.375,
+        "time_s": 0.24522733688354492
+      },
+      {
+        "method": "Nonlinear_IFT",
+        "auroc": 0.6481481481481481,
+        "auprc": 0.580123401996467,
+        "seen_skill": 0.9931885057502821,
+        "seen_direct_skill": 0.9987838124968825,
+        "seen_indirect_skill": 0.6196592884741621,
+        "seen_pds": 0.6454545454545455,
+        "seen_dir_fid": 1.0,
+        "unseen_skill": -0.3687569220829603,
+        "unseen_pds": 0.4583333333333333,
+        "time_s": 1.5211994647979736
+      },
+      {
+        "method": "EngineI_SS",
+        "auroc": 0.7847222222222223,
+        "auprc": 0.4204416305532436,
+        "seen_skill": 0.9890822357695654,
+        "seen_direct_skill": 0.993977805244489,
+        "seen_indirect_skill": 0.6622657953304296,
+        "seen_pds": 0.6454545454545455,
+        "seen_dir_fid": 1.0,
+        "unseen_skill": -2.4212316037257136,
+        "unseen_pds": 0.49999999999999994,
+        "time_s": 2.1825969219207764
+      },
+      {
+        "method": "EngineII_PT",
+        "auroc": 0.966574074074074,
+        "auprc": 0.7787371783463723,
+        "seen_skill": 0.994663973808647,
+        "seen_direct_skill": 0.9949808947138721,
+        "seen_indirect_skill": 0.9735070966206231,
+        "seen_pds": 0.7727272727272727,
+        "seen_dir_fid": 1.0,
+        "unseen_skill": -0.8265682041973657,
+        "unseen_pds": 0.4166666666666667,
+        "time_s": 13.720329284667969
+      },
+      {
+        "method": "EngineII_PT+IFT",
+        "auroc": 0.966574074074074,
+        "auprc": 0.7787371783463723,
+        "seen_skill": 0.9944146674580318,
+        "seen_direct_skill": 0.9952938210297809,
+        "seen_indirect_skill": 0.9357244900659728,
+        "seen_pds": 0.7727272727272727,
+        "seen_dir_fid": 1.0,
+        "unseen_skill": -0.5663120127997727,
+        "unseen_pds": 0.4166666666666667,
+        "ess_iw": 5.215305351057032
+      }
+    ],
+    "engine2_diagnostics": {
+      "energy": {
+        "max_rhat": 1.0641438092465423,
+        "median_rhat": 1.0641438092465423,
+        "min_bulk_ess": 17.056803482370757,
+        "median_bulk_ess": 17.056803482370757,
+        "min_tail_ess": 31.902328612092315
+      },
+      "weights": {
+        "max_rhat": 15.394804318340656,
+        "median_rhat": 1.060077990102028,
+        "min_bulk_ess": 17.964543663821406,
+        "median_bulk_ess": 32.87163368673673,
+        "min_tail_ess": 11.203192286759842
+      },
+      "swap_rates": [
+        0.03333333333333333,
+        0.016666666666666666,
+        0.03333333333333333,
+        0.05,
+        0.06666666666666667,
+        0.05,
+        0.016666666666666666
+      ],
+      "min_swap_rate": 0.016666666666666666,
+      "total_resyncs": 90
+    },
+    "ift_iw_ess": 5.215305351057032
+  },
+  "subset_B_N30_mod": {
+    "label": "Subset B: N=30 Asymmetric Modular (Nonlinear Fixed Point + Noise, Unseen Context)",
+    "meta": {
+      "N": 30,
+      "E": 46,
+      "reciprocity": 0.0,
+      "seen": 24,
+      "unseen": 6
+    },
+    "results": [
+      {
+        "method": "Zero",
+        "auroc": NaN,
+        "auprc": NaN,
+        "seen_skill": 0.0,
+        "seen_direct_skill": 0.0,
+        "seen_indirect_skill": 0.0,
+        "seen_pds": 0.5,
+        "seen_dir_fid": 0.0,
+        "unseen_skill": 0.0,
+        "unseen_pds": 0.5
+      },
+      {
+        "method": "MeanShift",
+        "auroc": NaN,
+        "auprc": NaN,
+        "seen_skill": 0.8492251946181435,
+        "seen_direct_skill": 0.8569074553366539,
+        "seen_indirect_skill": 0.8012575928814406,
+        "seen_pds": 0.9438405797101449,
+        "seen_dir_fid": 0.95,
+        "unseen_skill": 0.0,
+        "unseen_pds": 0.5
+      },
+      {
+        "method": "Adjoint_L1",
+        "auroc": 0.9392676234698185,
+        "auprc": 0.8105194932651058,
+        "seen_skill": 0.9771505099240739,
+        "seen_direct_skill": 0.9918025081256716,
+        "seen_indirect_skill": 0.8856642612619213,
+        "seen_pds": 0.9438405797101449,
+        "seen_dir_fid": 0.9571428571428572,
+        "unseen_skill": 0.11079849856913548,
+        "unseen_pds": 0.8333333333333334,
+        "time_s": 0.49310898780822754
+      },
+      {
+        "method": "Nonlinear_IFT",
+        "auroc": 0.9591336006753904,
+        "auprc": 0.9115833058786629,
+        "seen_skill": 0.9838366834178767,
+        "seen_direct_skill": 0.9978461392729018,
+        "seen_indirect_skill": 0.8963624328522086,
+        "seen_pds": 0.9456521739130435,
+        "seen_dir_fid": 0.9714285714285714,
+        "unseen_skill": 0.36381428975637187,
+        "unseen_pds": 0.8333333333333334,
+        "time_s": 4.189963102340698
+      },
+      {
+        "method": "EngineI_SS",
+        "auroc": 0.9116056352891515,
+        "auprc": 0.5258773627908593,
+        "seen_skill": 0.9182942192352485,
+        "seen_direct_skill": 0.9301992248943464,
+        "seen_indirect_skill": 0.8439600367526294,
+        "seen_pds": 0.9701086956521738,
+        "seen_dir_fid": 0.9642857142857143,
+        "unseen_skill": -0.38395945488839933,
+        "unseen_pds": 0.6833333333333332,
+        "time_s": 0.9095926284790039
+      },
+      {
+        "method": "EngineII_PT",
+        "auroc": 0.9924150485436893,
+        "auprc": 0.791989066157864,
+        "seen_skill": 0.9881932955349441,
+        "seen_direct_skill": 0.9920473732018041,
+        "seen_indirect_skill": 0.9641286524096698,
+        "seen_pds": 0.9646739130434782,
+        "seen_dir_fid": 0.9857142857142858,
+        "unseen_skill": -0.053126323410719545,
+        "unseen_pds": 0.5833333333333334,
+        "time_s": 14.062485218048096
+      },
+      {
+        "method": "EngineII_PT+IFT",
+        "auroc": 0.9924150485436893,
+        "auprc": 0.791989066157864,
+        "seen_skill": 0.9863061561632696,
+        "seen_direct_skill": 0.9928765677628201,
+        "seen_indirect_skill": 0.9452808774853336,
+        "seen_pds": 0.9646739130434782,
+        "seen_dir_fid": 0.9857142857142858,
+        "unseen_skill": -0.003320743087899869,
+        "unseen_pds": 0.5833333333333334,
+        "ess_iw": 7.104672402136619
+      }
+    ],
+    "engine2_diagnostics": {
+      "energy": {
+        "max_rhat": 2.2124124917592924,
+        "median_rhat": 2.2124124917592924,
+        "min_bulk_ess": 17.60969365164729,
+        "median_bulk_ess": 17.60969365164729,
+        "min_tail_ess": 15.683168316831683
+      },
+      "weights": {
+        "max_rhat": 3.958114029012639,
+        "median_rhat": 1.3793360634126899,
+        "min_bulk_ess": 14.206278026905828,
+        "median_bulk_ess": 18.749140893470788,
+        "min_tail_ess": 14.206278026905828
+      },
+      "swap_rates": [
+        0.05,
+        0.05,
+        0.05,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "min_swap_rate": 0.05,
+      "total_resyncs": 68
+    },
+    "ift_iw_ess": 7.104672402136619
+  }
+}

@@ -19,12 +19,17 @@ LDFLAGS = -shared \
 	-lboost_python312 -lboost_context -lgraph_tool_core -lgraph_tool_inference
 
 TARGET = libgene_expr_ext.so
+TARGET_SS = libsteady_state_ext.so
 SRCS = gene_expr_ext.cc
+SRCS_SS = steady_state_ext.cc
 
-all: $(TARGET)
+all: $(TARGET) $(TARGET_SS)
 
 $(TARGET): $(SRCS) gene_expr_ext.hh
 	$(CXX) $(CXXFLAGS) $(SRCS) $(LDFLAGS) -o $(TARGET)
 
+$(TARGET_SS): $(SRCS_SS) steady_state_ext.hh
+	$(CXX) $(CXXFLAGS) $(SRCS_SS) $(LDFLAGS) -o $(TARGET_SS)
+
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(TARGET_SS)
