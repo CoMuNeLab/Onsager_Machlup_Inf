@@ -1,0 +1,857 @@
+\documentclass[10pt,a4paper]{article}
+
+% Typography & Layout
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=0.8in, headheight=16pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+
+% Mathematics
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+
+% Tables & Lists
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\setlist[itemize]{topsep=4pt, itemsep=3pt, leftmargin=1.6em}
+\setlist[enumerate]{topsep=4pt, itemsep=3pt, leftmargin=1.8em}
+
+% Colors, Callout Boxes & Headers
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{0F6E6E}
+\definecolor{tealbg}{HTML}{F0F8F7}
+\definecolor{crimson}{HTML}{9E2A2B}
+\definecolor{crimsonbg}{HTML}{FDF3F2}
+\definecolor{slate}{HTML}{4A5568}
+\definecolor{slatebg}{HTML}{F4F6F8}
+\definecolor{rulegray}{HTML}{CBD5E0}
+
+\usepackage[most]{tcolorbox}
+\newtcolorbox{problembox}[1][Problem]{
+  enhanced, breakable,
+  colback=crimsonbg, colframe=crimson,
+  boxrule=0pt, leftrule=3.2pt, arc=2pt,
+  left=10pt, right=10pt, top=7pt, bottom=7pt,
+  before skip=10pt, after skip=8pt,
+  title={\textbf{#1}},
+  coltitle=crimson, colbacktitle=crimsonbg,
+  attach title to upper={\par\vspace{3pt}}
+}
+
+\newtcolorbox{solutionbox}[1][Solution]{
+  enhanced, breakable,
+  colback=tealbg, colframe=teal,
+  boxrule=0pt, leftrule=3.2pt, arc=2pt,
+  left=10pt, right=10pt, top=7pt, bottom=7pt,
+  before skip=6pt, after skip=10pt,
+  title={\textbf{#1}},
+  coltitle=teal, colbacktitle=tealbg,
+  attach title to upper={\par\vspace{3pt}}
+}
+
+\newtcolorbox{remarkbox}[1][Physical Intuition]{
+  enhanced, breakable,
+  colback=slatebg, colframe=slate,
+  boxrule=0pt, leftrule=2.4pt, arc=2pt,
+  left=10pt, right=10pt, top=6pt, bottom=6pt,
+  before skip=8pt, after skip=8pt,
+  title={\textbf{#1}},
+  coltitle=navy, colbacktitle=slatebg,
+  attach title to upper={\par\vspace{2pt}}
+}
+
+% Section Formatting
+\usepackage{titlesec}
+\titleformat{\part}[display]
+  {\Large\bfseries\color{navy}}
+  {\small\mdseries\scshape\color{slate}\partname\ \thepart}
+  {4pt}
+  {\Large\bfseries\color{navy}}[\vspace{4pt}\color{rulegray}\titlerule]
+\titlespacing*{\part}{0pt}{18pt}{10pt}
+
+\titleformat{\section}
+  {\large\bfseries\color{navy}}
+  {\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{14pt}{5pt}
+
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{teal}}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+
+% Headers & Footers
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{slate}{From Stochastic Dynamics to Virtual Cells}}
+\rhead{\small\textcolor{slate}{Theoretical \& Algorithmic Formulation}}
+\cfoot{\small\textcolor{slate}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+
+% Hyperlinks
+\usepackage[colorlinks=true, linkcolor=navy, citecolor=teal, urlcolor=teal]{hyperref}
+
+% Convenient Math Macros
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\tr}{\operatorname{Tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\logit}{\operatorname{logit}}
+\newcommand{\argmin}{\operatorname*{arg\,min}}
+\newcommand{\bfA}{\mathbf{A}}
+\newcommand{\bfB}{\mathbf{B}}
+\newcommand{\bfC}{\mathbf{C}}
+\newcommand{\bfD}{\mathbf{D}}
+\newcommand{\bfE}{\mathbf{E}}
+\newcommand{\bfF}{\mathbf{F}}
+\newcommand{\bfG}{\mathbf{G}}
+\newcommand{\bfI}{\mathbf{I}}
+\newcommand{\bfJ}{\mathbf{J}}
+\newcommand{\bfK}{\mathbf{K}}
+\newcommand{\bfQ}{\mathbf{Q}}
+\newcommand{\bfR}{\mathbf{R}}
+\newcommand{\bfS}{\mathbf{S}}
+\newcommand{\bfT}{\mathbf{T}}
+\newcommand{\bfV}{\mathbf{V}}
+\newcommand{\bfW}{\mathbf{W}}
+\newcommand{\bfX}{\mathbf{X}}
+\newcommand{\bfY}{\mathbf{Y}}
+\newcommand{\bfb}{\mathbf{b}}
+\newcommand{\bfe}{\mathbf{e}}
+\newcommand{\bff}{\mathbf{f}}
+\newcommand{\bfg}{\mathbf{g}}
+\newcommand{\bfh}{\mathbf{h}}
+\newcommand{\bfm}{\mathbf{m}}
+\newcommand{\bfr}{\mathbf{r}}
+\newcommand{\bfu}{\mathbf{u}}
+\newcommand{\bfv}{\mathbf{v}}
+\newcommand{\bfx}{\mathbf{x}}
+\newcommand{\bfz}{\mathbf{z}}
+\newcommand{\bfGamma}{\bm{\Gamma}}
+\newcommand{\bfLambda}{\bm{\Lambda}}
+\newcommand{\bfSigma}{\bm{\Sigma}}
+\newcommand{\bfDelta}{\bm{\Delta}}
+\newcommand{\calA}{\mathcal{A}}
+\newcommand{\calD}{\mathcal{D}}
+\newcommand{\calE}{\mathcal{E}}
+\newcommand{\calL}{\mathcal{L}}
+\newcommand{\calN}{\mathcal{N}}
+\newcommand{\calO}{\mathcal{O}}
+\newcommand{\calS}{\mathcal{S}}
+\newcommand{\calT}{\mathcal{T}}
+\newcommand{\calW}{\mathcal{W}}
+\newcommand{\sslb}{\mathrm{ss}}
+\newcommand{\safe}{\mathrm{safe}}
+\newcommand{\st}{\mathrm{state}}
+\newcommand{\bs}{\mathrm{base}}
+\newcommand{\prob}{\mathrm{prob}}
+\newcommand{\curl}{\mathrm{curl}}
+\newcommand{\lik}{\mathrm{lik}}
+\newcommand{\ext}{\mathrm{ext}}
+\newcommand{\quant}{\mathrm{quant}}
+\newcommand{\bio}{\mathrm{bio}}
+\newcommand{\obs}{\mathrm{obs}}
+\newcommand{\add}{\mathrm{add}}
+\newcommand{\rel}{\mathrm{rel}}
+\newcommand{\gap}{\mathrm{gap}}
+\newcommand{\relaxt}{\mathrm{relax}}
+
+\begin{document}
+
+% Title Block
+\begin{center}
+  {\LARGE\bfseries\color{navy} From Stochastic Dynamics to Virtual Cells}\\[6pt]
+  {\large\color{slate} A Theoretical and Algorithmic Framework for Adapting \textsc{InferenceBio}\\
+  to Cross-Context Static Perturbation Snapshots}\\[10pt]
+  {\small\color{slate} Research Plan $\cdot$ Mathematical Formulation $\cdot$ Problem--Solution Analysis\\[2pt]
+  December 21, 2026}
+\end{center}
+\vspace{4pt}
+{\color{rulegray}\hrule height 0.8pt}
+\vspace{10pt}
+
+\begin{abstract}
+\noindent This document presents a self-contained mathematical and physical framework for extending \textsc{InferenceBio} from network reconstruction on observed time series to zero-shot perturbation prediction on static single-cell snapshots, as posed by the Arc Virtual Cell Atlas and Virtual Cell Challenge. Rather than describing software details, it develops the argument from first principles in four parts: \textbf{Part~\ref{part:theory}} recalls the stochastic dynamical theory underlying \textsc{InferenceBio}; \textbf{Part~\ref{part:problem}} frames the physical, statistical, and empirical obstacles created by destructive endpoint measurements; \textbf{Part~\ref{part:math}} derives the proposed mathematical reformulation step by step—highlighting each \emph{Problem $\to$ Solution} transition—and contrasts it with alternative paradigms; and \textbf{Part~\ref{part:alg}} translates that mathematics into a tractable, validated algorithmic framework.
+\end{abstract}
+
+\tableofcontents
+\vspace{8pt}
+{\color{rulegray}\hrule height 0.5pt}
+
+% ============================================================================
+% PART I
+% ============================================================================
+\part{Theoretical Foundations of InferenceBio}
+\label{part:theory}
+
+\section{The Generative Stochastic Dynamical System}
+
+\textsc{InferenceBio} models a complex interacting system of $N$ continuous state variables—such as gene expression levels, neural population rates, or macroscopic densities—as a coupled system of nonlinear It\^o stochastic differential equations (SDEs) with saturating production and multiplicative Cox--Ingersoll--Ross (CIR) noise:
+\begin{equation}
+  dx_i(t) = \left(-\gamma x_i(t) + V\,\sigma\!\left(\sum_{j=1}^{N} W_{ij}\,x_j(t)\right)\right) dt
+            + \sqrt{2 D_{\st}\, x_{i,\safe}(t)}\, dW_i(t),
+  \label{eq:base-sde}
+\end{equation}
+for each node $i \in \{1,\dots,N\}$, where:
+\begin{itemize}
+  \item $x_i(t) \ge 0$ is the activity of node $i$ at time $t$, and $x_{i,\safe}(t) = \max(0.01,\, x_i(t))$ prevents singular zero-noise collapse at the boundary.
+  \item $\gamma > 0$ is the linear decay (degradation) rate, setting the intrinsic relaxation timescale $\tau_0 = \gamma^{-1}$.
+  \item $V > 0$ is the maximal production rate, and $\sigma(m) = (1 + e^{-m})^{-1} \in (0,1)$ is the logistic sigmoid mapping the total regulatory drive $m_i(t) = \sum_{j=1}^N W_{ij} x_j(t)$ into a bounded activation fraction.
+  \item $\bfW \in \R^{N \times N}$ is the directed interaction matrix using the standard matrix-vector convention $W_{ij} = W[\text{target } i,\, \text{source } j]$: a nonzero $W_{ij}$ denotes a directed edge $j \to i$ that activates ($W_{ij} > 0$) or inhibits ($W_{ij} < 0$) node $i$.
+  \item $W_1(t), \dots, W_N(t)$ are independent standard Wiener processes, and $D_{\st} > 0$ sets the intrinsic noise amplitude. (When written in the equivalent convention $\sqrt{D_{\bs}\,x_{i,\safe}}\,dW_i(t)$, one must maintain the exact correspondence $D_{\st} = D_{\bs}/2$.)
+\end{itemize}
+
+The deterministic drift $f_i(\bfx) = -\gamma x_i + V\sigma(m_i)$ balances linear clearance against bounded synthesis, so every trajectory is naturally pulled toward the instantaneous asymptotic level $\mu_\infty = V\sigma(m_i)/\gamma \in (0, V/\gamma)$. Meanwhile, the multiplicative variance $2 D_{\st} x_i$ reflects demographic (Poisson-like) fluctuations whose variance scales proportionally with abundance.
+
+\section{The Onsager--Machlup Path-Integral Likelihood}
+
+Suppose we observe paired state snapshots $(\bfx(t_m),\, \bfx(t_m + \Delta t))$ along non-equilibrium trajectories. In continuous-time stochastic physics, the probability of a trajectory segment is governed by the \emph{Onsager--Machlup action}—the negative log transition density—which acts as a quasi-potential for arbitrary non-equilibrium paths without assuming the system has reached stationarity.
+
+Because the noise terms $dW_i(t)$ are mutually independent across nodes, the conditional transition density over a step $\Delta t$ factorizes across nodes $i$ and transitions $m$. Holding the incoming regulatory field $m_i = \sum_j W_{ij} x_j(t_m)$ constant over $[t_m, t_m + \Delta t]$ (zero-order hold) reduces Eq.~\eqref{eq:base-sde} for each node to a linear mean-reverting process toward $\mu_\infty = V\sigma(m_i)/\gamma$. Integrating the mean equation and applying the It\^o isometry yields the exact analytical first and second moments:
+\begin{align}
+  \mu_i(t_m + \Delta t) &= \mu_\infty + \bigl(x_{i,\safe}(t_m) - \mu_\infty\bigr) e^{-\gamma \Delta t}, \label{eq:cir-mean}\\
+  \Sigma_i(t_m + \Delta t) &= \frac{2 D_{\st}}{\gamma}\bigl(x_{i,\safe}(t_m) - \mu_\infty\bigr)\bigl(e^{-\gamma \Delta t} - e^{-2\gamma \Delta t}\bigr)
+                              + \frac{D_{\st}\,\mu_\infty}{\gamma}\bigl(1 - e^{-2\gamma \Delta t}\bigr). \label{eq:cir-var}
+\end{align}
+In the short-step limit $\gamma \Delta t \ll 1$, Eqs.~\eqref{eq:cir-mean}--\eqref{eq:cir-var} recover the standard Euler--Maruyama approximation $\mu_i \approx x_i + (-\gamma x_i + V\sigma(m_i))\Delta t$ and $\Sigma_i \approx 2 D_{\st} x_i \Delta t$, while for larger $\Delta t$ the exact CIR moments prevent mean overshoot and variance blow-up. In the opposite limit $\Delta t \to \infty$, we obtain the decoupled stationary moments $\mu_i \to \mu_\infty$ and $\Sigma_i \to D_{\st}\mu_\infty/\gamma$, which will reappear throughout Parts~\ref{part:problem} and~\ref{part:math}.
+
+\begin{remarkbox}[Why Transient Windows Reveal Causal Direction]
+During a non-equilibrium transient (e.g., $t \in [0,3]$), a change in a regulator $x_j(t_m)$ measurably \emph{precedes} the response of its downstream target $x_i(t_m + \Delta t)$. This temporal asymmetry breaks directional degeneracy between $j \to i$ and $i \to j$. Once trajectories relax into a stationary window ($t \in [10,15]$), fluctuations become simultaneously correlated with weak directional lag, and causal inference degrades sharply.
+\end{remarkbox}
+
+\section{Non-Parametric Minimum Description Length (MDL) Prior}
+
+To infer a sparse, physically meaningful network $\bfW$ without introducing the magnitude shrinkage bias of $\ell_1$ (LASSO) regularization, \textsc{InferenceBio} places a hierarchical, non-parametric \emph{Minimum Description Length} (MDL) prior over the weighted directed graph:
+\begin{equation}
+  P(\bfW \mid \lambda, \Delta) = \sum_{\bfz,\, K_{\mathrm{cat}},\, \bfA_{\mathrm{adj}},\, E}
+    P(\bfW \mid \bfz, \bfA_{\mathrm{adj}})\,
+    P(\bfz \mid \lambda, \Delta, K_{\mathrm{cat}})\,
+    P(K_{\mathrm{cat}} \mid \bfA_{\mathrm{adj}})\,
+    P(\bfA_{\mathrm{adj}} \mid E)\,
+    P(E).
+  \label{eq:mdl-prior}
+\end{equation}
+By the Shannon--Fano correspondence, maximizing the posterior $P(\bfW \mid \calD) \propto P(\calD \mid \bfW)\,P(\bfW)$ is equivalent to minimizing the \emph{total description length} $\Sigma = -\ln P(\calD \mid \bfW) - \ln P(\bfW)$—the total number of nats required to transmit both the observed data residuals and the inferred network itself:
+\begin{itemize}
+  \item \textbf{Topological sparsity} $P(\bfA_{\mathrm{adj}} \mid E) = \binom{N^2}{E}^{-1}$ assigns uniform probability over all directed graphs with $E$ edges, penalizing superfluous connections.
+  \item \textbf{Parameter reuse via weight quantization} $P(\bfW \mid \bfz, \bfA_{\mathrm{adj}}) \propto (\prod_k m_k!)/E!$ groups edges into a compact discrete vocabulary of $K_{\mathrm{cat}}$ distinct weight levels $\bfz = \{z_1,\dots,z_{K_{\mathrm{cat}}}\}$ (with bin counts $m_k$), rewarding shared interaction strengths instead of fitting $E$ independent continuous numbers.
+  \item \textbf{Magnitude control without shrinkage} $P(\bfz \mid \lambda, \Delta, K_{\mathrm{cat}}) \propto e^{-\lambda \sum_k |z_k|}$ prevents diverging weights on the discrete levels without pulling active edges toward zero.
+  \item \textbf{Modular and hub structure (nested DC-SBM):} Replacing the uniform graph prior with a hierarchical degree-corrected Stochastic Block Model (DC-SBM) further compresses modular communities and broad hub degree distributions commonly found in biological networks.
+\end{itemize}
+
+\section{Global Kinetics, Posterior Ensembles, and Scaling Boundaries}
+
+Inference proceeds by block-coordinate optimization: stochastic Markov chain Monte Carlo (MCMC) sweeps update the discrete topology, block assignments, and quantized weights, while a deterministic optimizer updates the shared global kinetic vector $\bm{\theta} = (\ln \gamma,\, \ln V,\, \ln D_{\st})$ to minimize total description length. Three empirical principles emerge from \textsc{InferenceBio} and guide the rest of this document:
+
+\begin{enumerate}
+  \item \textbf{Global kinetic sharing prevents unidentifiability:} Allowing node-specific parameters $\bm{\theta}_i$ creates exact degeneracies—an equilibrium ridge $\gamma_i \sim V_i$, sigmoid saturation $|m_i| \gg 1$, and bilinear rescaling $V_i W_{ij}$—degrading topological recovery (AUPRC) from $0.8 \pm 0.1$ (global $\bm{\theta}$) to $0.5 \pm 0.2$ (local $\bm{\theta}_i$).
+  \item \textbf{Posterior ensemble averaging outperforms MAP:} Because predicting the effect of a node ablation is a nonlinear operation on $\bfW$, marginalizing predictions over the MCMC posterior ensemble substantially outperforms plugging in a single maximum-a-posteriori (MAP) graph (Spearman $\rho = 0.983$ vs.\ $\rho = 0.800$) and captures multimodal steady-state shifts.
+  \item \textbf{Topological and size scaling:} Scale-free networks remain recoverable up to $N \approx 100$ because hubs act as dynamical anchors, whereas random (Erd\H{o}s--R\'enyi) graphs degrade rapidly as average degree $k \approx pN$ grows beyond $N \lesssim 20$.
+\end{enumerate}
+
+% ============================================================================
+% PART II
+% ============================================================================
+\part{Framing the Virtual Cell Challenge: Problems \& Limits}
+\label{part:problem}
+
+In the \textbf{Arc Virtual Cell Atlas} and the \textbf{Virtual Cell Challenge}, the experimental protocol changes fundamentally from the time-series regime of Part~\ref{part:theory}. Single-cell RNA sequencing (scRNA-seq) destroys each cell during measurement, so we never observe paired transitions $(\bfx(t_m),\, \bfx(t_m + \Delta t))$ from the same cell. Instead, across multiple cellular contexts (cell lines) $c \in \{1,\dots,C\}$ and $N \approx 20{,}000$ genes, we observe:
+\begin{itemize}
+  \item an \textbf{unperturbed control population} (non-targeting control, $k = 0$) with empirical mean $\bar{\bfx}^{(c,0)}$, and
+  \item separate \textbf{post-perturbation populations} for targeted CRISPRi knockdowns $k \in \calS_c$, each measured on $R_{c,k}$ cells with mean $\bar{\bfx}^{(c,k)}$, sample covariance $\hat{\bfSigma}^{(c,k)}$, and fractional knockdown efficiency $\eta_k^{(c)} \in (0,1]$.
+\end{itemize}
+The predictive goal is \textbf{zero-shot generalization}: given only the unperturbed control state $\bar{\bfx}^{(c_{\text{test}},0)}$ of an \emph{unseen} cell line $c_{\text{test}}$, predict the transcriptional response to a gene knockdown $u$ (which may never have been perturbed during training). Below we isolate the four core theoretical and empirical problems posed by this setting.
+
+\section{Problem 1: Unobserved Time Series, Ergodicity, and Spectral Collapse}
+
+A natural Bayesian question arises immediately: \emph{if cells still obey continuous-time stochastic dynamics on $[0, T]$ and we simply fail to observe intermediate times, can we marginalize the Onsager--Machlup path likelihood over all hidden trajectories $\bfx(0 \to T)$?}
+
+Formally, integrating over the unobserved initial state $\bfx_0 \sim p_0$ and all connecting paths yields the exact finite-time transition density (the Chapman--Kolmogorov propagator):
+\begin{equation}
+  p(\bfx_T \mid \bfW, \bm{\theta}, k)
+  = \int d\bfx_0\, p_0(\bfx_0) \int_{\bfx_0}^{\bfx_T} \calD[\bfx]\, e^{-S_{\mathrm{OM}}^{(k)}[\bfx]}
+  = \bigl(e^{T \calL^{(k)}} p_0\bigr)(\bfx_T).
+  \label{eq:fp-propagator}
+\end{equation}
+Here $\calL^{(k)}$ is the \textbf{Fokker--Planck operator} governing how an entire ensemble (cloud) of cells with probability density $p(\bfx, t)$ evolves in time under perturbation $k$:
+\begin{equation}
+  \frac{\partial p(\bfx, t)}{\partial t} = \calL^{(k)} p(\bfx, t) = -\nabla \cdot \bfJ_{\prob}^{(k)}(\bfx, t).
+  \label{eq:fp-pde}
+\end{equation}
+This is simply a \emph{continuity equation} stating that probability mass is conserved: the density at a point $\bfx$ rises when more probability flows in than flows out ($\nabla \cdot \bfJ_{\prob}^{(k)} < 0$).
+
+To understand what happens at large measurement times $T$, expand the density in the eigenfunctions $\psi_\alpha(\bfx)$ and eigenvalues $\lambda_\alpha$ of the linear operator $\calL^{(k)}$ (satisfying $\calL^{(k)}\psi_\alpha = \lambda_\alpha \psi_\alpha$):
+\begin{equation}
+  p(\bfx, t) = \bigl(e^{t\calL^{(k)}} p_0\bigr)(\bfx)
+             = p_{\sslb}^{(k)}(\bfx) + \sum_{\alpha \ge 1} c_\alpha\,\psi_\alpha(\bfx)\,e^{\lambda_\alpha t},
+  \label{eq:spectral-expansion}
+\end{equation}
+where the coefficients $c_\alpha$ encode how the initial cloud $p_0$ differs from equilibrium. Each ingredient in Eq.~\eqref{eq:spectral-expansion} has a direct physical meaning:
+\begin{itemize}
+  \item \textbf{Stationary mode ($\lambda_0 = 0$) and ergodicity:} Because total probability is conserved, $\calL^{(k)}$ always has an eigenvalue $\lambda_0 = 0$ whose eigenfunction is a stationary distribution $p_{\sslb}^{(k)}(\bfx)$ satisfying $\calL^{(k)} p_{\sslb}^{(k)} = 0$. The system is called \emph{ergodic} when this stationary state is unique—meaning that every initial distribution $p_0$ eventually relaxes to the exact same long-time cloud $p_{\sslb}^{(k)}$—and every non-stationary ("excited") mode $\alpha \ge 1$ has strictly negative real part, $\mathrm{Re}\,\lambda_\alpha < 0$, so its amplitude decays exponentially in time.
+  \item \textbf{The spectral gap $\Delta_{\gap}$:} Define
+  \begin{equation}
+    \Delta_{\gap} \equiv \min_{\alpha \ge 1}\bigl(-\mathrm{Re}\,\lambda_\alpha\bigr) > 0.
+  \end{equation}
+  This is the decay rate of the \emph{slowest} transient mode. Its reciprocal, $\tau_{\relaxt} = 1/\Delta_{\gap}$, is the longest equilibration timescale of the entire gene network. Near a stable fixed point where the linearized drift matrix has the form $\bfJ = -\gamma(\bfI - \bfA)$ (for uniform degradation rate $\gamma$), the eigenvalues of $\bfJ$ are $-\gamma(1 - \lambda_a(\bfA))$. Consequently, the slowest relaxation rate scales as
+  \begin{equation}
+    \Delta_{\gap} \sim \gamma\bigl(1 - \rho(\bfA)\bigr), \qquad
+    \rho(\bfA) \equiv \max_a |\lambda_a(\bfA)| < 1,
+  \end{equation}
+  where $\rho(\bfA)$ is the \emph{spectral radius} of the dimensionless coupling matrix $\bfA$. Physically, if $\bfA = \mathbf{0}$ (uncoupled genes), perturbations fade at the bare turnover rate $\gamma$ ($\tau_{\relaxt} = \gamma^{-1}$). As positive feedback pushes $\rho(\bfA) \to 1^-$, the spectral gap closes ($\Delta_{\gap} \to 0$) and the network exhibits \emph{critical slowing down}, taking much longer to settle.
+  \item \textbf{Exponential erasure of history:} Bounding every excited term by $|e^{\lambda_\alpha T}| = e^{(\mathrm{Re}\,\lambda_\alpha) T} \le e^{-\Delta_{\gap} T}$ gives the exact asymptotic collapse:
+  \begin{equation}
+    p(\bfx_T \mid \bfW, \bm{\theta}, k)
+    = p_{\sslb}^{(k)}(\bfx_T) + \calO\!\bigl(e^{-\Delta_{\gap} T}\bigr)
+    \;\xrightarrow{\;T \gg \tau_{\relaxt}\;}\;
+    p_{\sslb}^{(k)}(\bfx_T),
+    \qquad
+    \nabla \cdot \bfJ_{\prob}^{(k)}(\bfx) = 0.
+    \label{eq:ss-collapse}
+  \end{equation}
+\end{itemize}
+
+\begin{problembox}[Problem 1 --- Redundancy of Path Marginalization at Large $T$]
+In Perturb-seq experiments, cells are typically harvested days after CRISPRi knockdown—many molecular turnover times ($T \gg \gamma^{-1}$). By Eq.~\eqref{eq:ss-collapse}, all memory of each cell's initial state $\bfx_0$ and intermediate trajectory vanishes exponentially as $e^{-\Delta_{\gap} T}$. Explicitly sampling unobserved path integrals is both computationally prohibitive and mathematically redundant: the entire marginalized likelihood collapses to the stationary equation $\nabla \cdot \bfJ_{\prob}^{(k)} = 0$.
+\end{problembox}
+
+\section{Problem 2: Fundamental Non-Identifiability of Static Snapshots (Weinreb et al., 2018)}
+
+Once the data collapse to stationary distributions $p_{\sslb}(\bfx)$, we confront a deep mathematical theorem established by Weinreb, Wolock, Tusi, Socolovsky, and Klein (\emph{PNAS}, 2018): \textbf{a single static snapshot does not uniquely determine the underlying dynamical equations.} Below we build this theory from scratch.
+
+\subsection{Probability Current, Gradient Forces, and Solenoidal (Curl) Flow}
+
+Consider a general It\^o SDE $d\bfx = \bff(\bfx)\,dt + \sqrt{2\bfD(\bfx)}\,d\bfW(t)$, where $\bff(\bfx)$ is the deterministic velocity field (drift) and $\bfD(\bfx)$ is the symmetric positive-definite diffusion tensor (for our CIR-SDE, $\bfD(\bfx)$ is diagonal with entries $D_{ii}(\bfx) = D_{\st} x_{i,\safe}$). The \emph{probability current} $\bfJ_{\prob}(\bfx)$ measures the net rate and direction in which probability flows past point $\bfx$. It is the sum of two competing effects:
+\begin{equation}
+  \bfJ_{\prob}(\bfx)
+  = \underbrace{\bff(\bfx)\,p(\bfx)}_{\text{deterministic push (advection)}}
+  \;-\;
+  \underbrace{\nabla \cdot \bigl(\bfD(\bfx)\,p(\bfx)\bigr)}_{\text{random spreading (diffusion)}}.
+  \label{eq:prob-current}
+\end{equation}
+In component form, $[\nabla \cdot (\bfD p)]_i = \sum_j \partial_{x_j}(D_{ij} p)$. Applying the product rule gives
+\begin{equation}
+  \nabla \cdot (\bfD p) = (\nabla \cdot \bfD)\,p + \bfD\,\nabla p,
+\end{equation}
+where the first term $(\nabla \cdot \bfD)_i = \sum_j \partial_{x_j} D_{ij}(\bfx)$ is a \emph{noise-induced ("spurious") drift}. It vanishes for constant additive noise, but is nonzero whenever noise strength depends on state—for our diagonal CIR noise $D_{ii}(\bfx) = D_{\st} x_i$, $(\nabla \cdot \bfD)_i = D_{\st}$, reflecting the fact that particles diffuse away more rapidly from high-expression regions than from low-expression regions.
+
+Now evaluate Eq.~\eqref{eq:prob-current} at a stationary state $p_{\sslb}(\bfx) > 0$, divide both sides by $p_{\sslb}(\bfx)$, and note that $(\nabla p_{\sslb})/p_{\sslb} = \nabla \ln p_{\sslb}$. Rearranging to isolate the drift $\bff(\bfx)$ yields the \textbf{Weinreb decomposition}:
+\begin{equation}
+  \bff(\bfx)
+  = \underbrace{\bfD(\bfx)\,\nabla \ln p_{\sslb}(\bfx) + \nabla \cdot \bfD(\bfx)}_{\text{reversible (gradient / equilibrium) drift}}
+  \;+\;
+  \underbrace{\frac{\bfJ_{\prob}(\bfx)}{p_{\sslb}(\bfx)}}_{\text{solenoidal (circulating / curl) velocity }\bfv_{\curl}},
+  \qquad\text{with}\qquad
+  \nabla \cdot \bigl(p_{\sslb}\,\bfv_{\curl}\bigr) = 0.
+  \label{eq:weinreb}
+\end{equation}
+
+Every term in Eq.~\eqref{eq:weinreb} can be understood by a direct physical analogy:
+\begin{itemize}
+  \item \textbf{Reversible (equilibrium / gradient) part:} If there is no net probability flow anywhere ($\bfJ_{\prob} \equiv \mathbf{0}$, known as \emph{detailed balance}), particles simply settle in a potential landscape $U(\bfx) = -\ln p_{\sslb}(\bfx)$ (the classical Waddington landscape), climbing up regions of high density via $\bfD\nabla\ln p_{\sslb}$ at exactly the rate random diffusion pushes them down (corrected by $\nabla\cdot\bfD$). Crucially, \emph{this part is completely determined by the static snapshot $p_{\sslb}(\bfx)$}.
+  \item \textbf{Irreversible (non-equilibrium) steady state and solenoidal "curl" flow:} Stationarity does \emph{not} require $\bfJ_{\prob} = \mathbf{0}$; it only requires that the \emph{divergence} vanish, $\nabla \cdot \bfJ_{\prob} = 0$. In vector calculus, a field with zero divergence is called \emph{solenoidal} (in three dimensions, any such field can be written as the \emph{curl} of another vector field, $\nabla \times \bm{\Psi}$, hence the name). Think of water swirling in closed eddies inside a tank whose surface height stays constant everywhere: water enters every tiny volume at the exact same rate it leaves, so the height profile $p_{\sslb}(\bfx)$ never changes—yet the water is continuously circulating along $\bfv_{\curl} = \bfJ_{\prob}/p_{\sslb}$.
+  \item \textbf{Why static snapshots cannot see $\bfv_{\curl}$:} Any vector field $\bfv_{\curl}$ satisfying $\nabla \cdot (p_{\sslb}\bfv_{\curl}) = 0$ can be added to the drift $\bff(\bfx)$ without changing $p_{\sslb}(\bfx)$ by a single bit. In gene regulation, causal directionality ($A$ activates $B$, $B$ inhibits $A$) and cyclic feedback loops live inside this invisible circulating component.
+\end{itemize}
+
+\subsection{Explicit Proof in the Linear-Gaussian Limit (and a 2-Gene Example)}
+
+To make Eq.~\eqref{eq:weinreb} completely concrete, linearize the SDE around its steady state $\bfx^*$ with constant local Jacobian $\bfJ$ and diffusion $\bfD = \bfD(\bfx^*)$:
+\[
+  d(\delta\bfx) = \bfJ\,\delta\bfx\,dt + \sqrt{2\bfD}\,d\bfW(t).
+\]
+Its stationary distribution is Gaussian, $p_{\sslb}(\delta\bfx) \propto \exp\!\bigl(-\frac{1}{2}\delta\bfx^\top \bfSigma^{-1}\delta\bfx\bigr)$, where the stationary covariance $\bfSigma = \E[\delta\bfx\,\delta\bfx^\top]$ satisfies the \textbf{continuous Lyapunov equation}:
+\begin{equation}
+  \bfJ\bfSigma + \bfSigma\bfJ^\top + 2\bfD = \mathbf{0}.
+  \label{eq:lyapunov}
+\end{equation}
+(When $\bfJ$ is diagonal with entries $-\gamma$ and $\bfD$ is diagonal with entries $D_{\st} x_i^*$, Eq.~\eqref{eq:lyapunov} immediately gives $-2\gamma\Sigma_{ii} + 2D_{\st} x_i^* = 0 \implies \Sigma_{ii} = D_{\st} x_i^*/\gamma$, matching Eq.~\eqref{eq:cir-var} as $\Delta t \to \infty$.)
+
+Now define $\bfQ \equiv \bfJ\bfSigma + \bfD$. Substituting $\bfJ\bfSigma = -\bfD + \bfQ$ into Eq.~\eqref{eq:lyapunov} gives:
+\[
+  (-\bfD + \bfQ) + (-\bfD + \bfQ)^\top + 2\bfD = \bfQ + \bfQ^\top = \mathbf{0}
+  \quad\Longleftrightarrow\quad
+  \bfQ = -\bfQ^\top.
+\]
+Hence the \emph{exact general solution} of Eq.~\eqref{eq:lyapunov} for a given observed covariance $\bfSigma$ is
+\begin{equation}
+  \bfJ = (-\bfD + \bfQ)\,\bfSigma^{-1}, \qquad \bfQ = -\bfQ^\top.
+  \label{eq:weinreb-linear}
+\end{equation}
+Notice the exact correspondence with Eq.~\eqref{eq:weinreb}: since $\nabla \ln p_{\sslb}(\delta\bfx) = -\bfSigma^{-1}\delta\bfx$, we have $\bfJ\delta\bfx = \underbrace{-\bfD\bfSigma^{-1}\delta\bfx}_{\text{gradient part}} + \underbrace{\bfQ\bfSigma^{-1}\delta\bfx}_{\text{curl part } \bfv_{\curl}}$. The matrix $\bfQ$ has zero diagonal and $\frac{N(N-1)}{2}$ completely free entries—an infinite family of distinct directed networks all sharing the exact same stationary snapshot $\calN(\bfx^*, \bfSigma)$.
+
+\begin{remarkbox}[Two-Gene Negative-Feedback Intuition]
+Suppose $N = 2$ with equal noise $\bfD = D\bfI$ and isotropic stationary cloud $\bfSigma = \sigma^2 \bfI$ (a perfectly circular scatter plot). Setting $\bfQ = \begin{psmallmatrix} 0 & -q \\ q & 0 \end{psmallmatrix}$ in Eq.~\eqref{eq:weinreb-linear} yields
+\[
+  \bfJ = \frac{1}{\sigma^2}\begin{pmatrix} -D & -q \\ q & -D \end{pmatrix}.
+\]
+Here gene $1$ activates gene $2$ ($J_{21} = +q/\sigma^2$) while gene $2$ inhibits gene $1$ ($J_{12} = -q/\sigma^2$), producing a counterclockwise probability swirl in the $(x_1, x_2)$ plane. Reversing the sign $q \mapsto -q$ turns it into a clockwise loop ($2$ activates $1$, $1$ inhibits $2$); setting $q = 0$ removes all regulation between them. \emph{Yet every value of $q \in (-\infty, \infty)$ produces the exact same circular static snapshot $\bfSigma = \sigma^2\bfI$.}
+\end{remarkbox}
+
+\begin{problembox}[Problem 2 --- The Static Identifiability Wall and the Unseen-Target Boundary]
+From unperturbed steady-state snapshots alone, the $\frac{N(N-1)}{2}$ curl parameters $\bfQ$ are strictly unidentifiable; Bayesian path marginalization simply averages uniformly across the entire equivalence class, which is why inference on stationary windows fails to recover causal direction.
+
+Targeted interventions $k \in \calS_c$ partially \textbf{break this symmetry}: applying a forcing $u_k \bfe_k$ shifts the steady state by
+\[
+  \delta\bfx^{*(c,k)} = -(\bfJ^{(c)})^{-1}(u_k \bfe_k) = -\bfSigma^{(c)}(-\bfD^{(c)} + \bfQ^{(c)})^{-1}(u_k \bfe_k),
+\]
+directly pinning down columns of $\bfQ^{(c)}$ (in our 2-gene loop, knocking down gene $1$ moves gene $2$ up or down, immediately revealing the sign of $q$). However, for a truly \textbf{unseen target gene} $u \notin \bigcup_c \calS_c$, its outgoing regulatory column $\bfW_{:,u}$ receives no direct perturbation signal and remains unidentifiable from response means alone unless constrained by multi-context variation, external biological priors (e.g., chromatin binding), or gene-level embeddings.
+\end{problembox}
+
+\section{Problem 3: Biophysical Scale and Benchmark Calibration}
+
+Beyond the physics of stationarity, real single-cell perturbation atlases introduce three severe structural challenges:
+\begin{enumerate}
+  \item \textbf{Dynamic range and silent genes:} Raw molecule (UMI) counts span $4$--$5$ orders of magnitude (from $\sim 10^{-3}$ for lowly expressed transcription factors to $\sim 10^2$ for ribosomal genes), while many genes sit at zero in a given cell type due to biological silencing or technical dropout.
+  \item \textbf{Partial and bimodal knockdown efficiency:} CRISPRi does not eliminate expression uniformly. Each target/context pair exhibits an empirical knockdown fraction $\eta_k^{(c)} \in (0,1]$, often mixing repressed cells ($\eta \approx 0.85$) with unperturbed ``escaper'' cells ($\eta = 0$).
+  \item \textbf{Genome-wide scale and evaluation metric calibration:} The state dimension $N \approx 20{,}000$ vastly exceeds the $N \lesssim 100$ regime of dense Bayesian sampling. Moreover, the Virtual Cell Challenge evaluation suite scores predictions on six metrics (excluding the target gene itself): cosine perturbation discrimination, MSE, normalized MAE on true differentially expressed (DE) genes, DE set Jaccard overlap, \textbf{Direction Fidelity Yield} (directional sign agreement of predicted DE genes scaled by yield), and Direction Reach. Crucially, Direction Fidelity Yield is \emph{not} a distributional distance (such as MMD or Wasserstein): together with Jaccard and Reach, it depends directly on calibrated statistical DE tests (e.g., Wilcoxon rank-sum) against control cells. Continuous Gaussian CIR noise does not match negative-binomial scRNA-seq overdispersion or zero-inflation, so noise modeling must be calibrated explicitly.
+\end{enumerate}
+
+\section{Problem 4: Pitfalls Revealed by Prior Static-Inference Benchmarks}
+
+Recent synthetic static-perturbation studies using \emph{Perturbation Response Ensemble Inference} (PREI) demonstrated four valuable principles we should adopt—static multi-context linear response, rank-$1$ matrix-inverse updates, ensemble averaging over sampled graphs, and calibrated external structural priors—while also exposing four critical pitfalls summarized in Table~\ref{tab:prei-pitfalls}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.23\textwidth} >{\raggedright\arraybackslash}p{0.40\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Empirical Pitfall} & \textbf{Observed Evidence} & \textbf{Design Consequence} \\
+\midrule
+Synthetic reciprocity prior & Synthetic test networks were $5$-regular, $100\%$ reciprocal, and gauge sign-balanced, with noisy structural assays still present on held-out targets ($\mathrm{AP}_U = 0.535$, $\mathrm{AP}_{U+U^\top} = 0.769$). & Replace reciprocity-based priors with a \emph{directed} hierarchical DC-SBM + quantized-weight MDL prior; validate on asymmetric networks with truly unseen targets. \\[4pt]
+Severe MCMC mixing failure & Using a narrow $5$-replica inverse-temperature ladder ($\beta \in [0.8, 1.0]$), $0/504$ fits passed convergence gates; chains froze in separate basins ($\hat{R} \in [1.55, 1.93]$, structural $\hat{R} \in [4.18, 7.49]$, bulk $\mathrm{ESS} \in [5.6, 7.2]$). & Use a wide adaptive tempering ladder ($\beta \in [0.02, 1.0]$), continuous adjoint warm-starts, and explicit $\hat{R}$/ESS gates with a multi-start MAP+MDL ensemble fallback. \\[4pt]
+Hub-throttling row-$\ell_1$ cap & Projecting accurate inferred weights onto a strict row cap $\|\bfK\|_\infty \le 3.75$ alone reduced strong-regime skill from $0.9737$ to $0.8682$ (adding dense ridge updates reduced it further to $0.6781$, losing all $60/60$ paired tests). & Remove hard row-$\ell_1$ caps; use per-edge bounds, symmetric pole guards during sampling, and post-hoc spectral stability filtering. \\[4pt]
+Linear-closure bias & Under strong nonlinear couplings (equilibrium Ising), linear response scored only $0.4725$ even with the \emph{exact true weights}, versus $0.9922$ with nonlinear physical propagation. & Pair fast linear-response inference with exact nonlinear fixed-point refinement via the Implicit Function Theorem. \\
+\bottomrule
+\end{tabularx}
+\caption{Summary of the four empirical failure modes uncovered in static perturbation-response benchmarks and how they shape our mathematical design.}
+\label{tab:prei-pitfalls}
+\end{table}
+
+% ============================================================================
+% PART III
+% ============================================================================
+\part{Proposed Mathematical Approach}
+\label{part:math}
+
+We now construct the proposed framework step by step. Each subsection states a concrete obstacle, derives the exact mathematical passage that resolves it, and defines every quantity involved.
+
+\section{Detailed Derivation: From the CIR-SDE Fixed Point to Cross-Context Linear Response}
+\label{sec:derivation-31}
+
+Our starting point is to allow different cell lines $c \in \{1,\dots,C\}$ to share a universal gene regulatory interaction matrix $\bfW$ while differing in their cell-type-specific baseline chromatin/signaling environment. We represent this environment by adding a constant exogenous basal drive $I_i^{(c)} \in \R$ inside the sigmoid of Eq.~\eqref{eq:base-sde} (allowing, for full generality, node-specific rates $\gamma_i, V_i > 0$ during the derivation before imposing global sharing in Section~\ref{sec:additive-shift}):
+\begin{equation}
+  dx_i = \Bigl(-\gamma_i x_i + V_i\,\sigma\bigl(m_i^{(c)}(\bfx)\bigr)\Bigr) dt
+         + \sqrt{2 D_{\st}\, x_{i,\safe}}\, dW_i(t),
+  \qquad
+  m_i^{(c)}(\bfx) \equiv \sum_{j=1}^{N} W_{ij}\, x_j + I_i^{(c)}.
+  \label{eq:ctx-sde}
+\end{equation}
+Table~\ref{tab:symbols-31} collects every variable and matrix used across the seven algebraic passages below.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth} >{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Symbol} & \textbf{Type / Domain} & \textbf{Physical Meaning} \\
+\midrule
+$x_i^{*(c)}$ & scalar $> 0$ & Deterministic unperturbed steady-state expression of gene $i$ in cell line $c$. \\
+$\gamma_i,\; V_i$ & scalars $> 0$ & Degradation rate and maximal production rate of gene $i$; ceiling is $V_i/\gamma_i$. \\
+$I_i^{(c)}$ & scalar $\in \R$ & Unknown cell-line-specific basal drive (e.g., epigenetic tone, tonic signaling). \\
+$m_i^{(c)}(\bfx)$ & scalar $\in \R$ & Total pre-activation regulatory input to gene $i$ in context $c$. \\
+$b_i^{(c)}$ & scalar $\in (0,1)$ & Normalized basal activity (saturation fraction) $b_i^{(c)} = \gamma_i x_i^{*(c)} / V_i$. \\
+$\bfGamma,\; \bfV,\; \bfB^{(c)},\; \bfX^{*(c)}$ & $N \times N$ diag. & Diagonal matrices with entries $\gamma_i$, $V_i$, $b_i^{(c)}$, and $x_i^{*(c)}$, respectively. \\
+$\delta x_i,\; r_i$ & scalars $\in \R$ & Additive shift $x_i - x_i^{*(c)}$ and relative shift $r_i = \delta x_i / x_i^{*(c)}$. \\
+$\bfJ^{(c)}$ & $N \times N$ & Local Jacobian matrix $\partial f_i / \partial x_j$ evaluated at $\bfx^{*(c)}$. \\
+$\bfK$ & $N \times N$ & Dimensionless regulatory matrix $K_{ij} = W_{ij} V_j / \gamma_j$ (shared across contexts). \\
+$\bfA^{(c)}$ & $N \times N$ & Context-modulated effective coupling $\bfA^{(c)} = (\bfI - \bfB^{(c)})\bfK\bfB^{(c)}$. \\
+$\bfG^{(c)}$ & $N \times N$ & Resolvent (Green's function) $\bfG^{(c)} = (\bfI - \bfA^{(c)})^{-1}$ summing all feedback paths. \\
+$u_i,\; \tilde{u}_i$ & scalars $\in \R$ & Raw external drift perturbation on gene $i$ and dimensionless forcing $\tilde{u}_i = u_i / (V_i b_i^{(c)})$. \\
+$\eta_k^{(c)}$ & scalar $\in (0,1]$ & Observed fractional knockdown of target gene $k$ in context $c$ ($r_k^{(c,k)} = -\eta_k^{(c)}$). \\
+$R_{ik}^{(c)}$ & scalar $\in \R$ & Relative steady-state response of gene $i$ to knocking down gene $k$ in context $c$. \\
+\bottomrule
+\end{tabularx}
+\caption{Complete dictionary of quantities entering the derivation from Eq.~\eqref{eq:ctx-sde} to the cross-context linear-response law.}
+\label{tab:symbols-31}
+\end{table}
+
+\paragraph{Passage 1 --- Unperturbed fixed point and basal saturation $b_i^{(c)}$.}
+In the deterministic, unperturbed control state ($k = 0$), the drift of Eq.~\eqref{eq:ctx-sde} vanishes:
+\[
+  0 = -\gamma_i x_i^{*(c)} + V_i\,\sigma\bigl(m_i^{*(c)}\bigr)
+  \quad\Longleftrightarrow\quad
+  \gamma_i x_i^{*(c)} = V_i\,\sigma\bigl(m_i^{*(c)}\bigr),
+\]
+where $m_i^{*(c)} \equiv m_i^{(c)}(\bfx^{*(c)}) = \sum_j W_{ij} x_j^{*(c)} + I_i^{(c)}$. Dividing both sides by $V_i$ defines the \emph{dimensionless normalized basal activity}:
+\begin{equation}
+  b_i^{(c)} \equiv \frac{\gamma_i}{V_i}\, x_i^{*(c)} = \sigma\bigl(m_i^{*(c)}\bigr) \in (0, 1).
+  \label{eq:basal-sat}
+\end{equation}
+Physically, $V_i/\gamma_i$ is the maximum possible expression gene $i$ can reach when its promoter is fully active ($\sigma = 1$), so $b_i^{(c)}$ measures what \emph{fraction of full capacity} gene $i$ occupies in the unperturbed cell line $c$.
+
+\paragraph{Passage 2 --- Sigmoid derivative as local transcriptional susceptibility.}
+Differentiating $\sigma(m) = (1 + e^{-m})^{-1}$ directly gives
+\[
+  \sigma'(m) = \frac{e^{-m}}{(1 + e^{-m})^2}
+             = \frac{1}{1 + e^{-m}}\left(1 - \frac{1}{1 + e^{-m}}\right)
+             = \sigma(m)\bigl(1 - \sigma(m)\bigr).
+\]
+Evaluating at the unperturbed input $m_i^{*(c)}$ and substituting $\sigma(m_i^{*(c)}) = b_i^{(c)}$ yields the local slope:
+\begin{equation}
+  \sigma'\bigl(m_i^{*(c)}\bigr) = b_i^{(c)}\bigl(1 - b_i^{(c)}\bigr).
+  \label{eq:sig-deriv}
+\end{equation}
+This factor has a crisp biophysical interpretation: a gene sitting halfway between off and on ($b_i^{(c)} = \tfrac{1}{2}$) has maximal sensitivity ($b_i(1-b_i) = \tfrac{1}{4}$), whereas a gene that is nearly silent ($b_i \to 0$) or already saturated ($b_i \to 1$) sits on the flat tail of the sigmoid and responds weakly to small shifts in regulatory input.
+
+\paragraph{Passage 3 --- Eliminating the unknown drive $I_i^{(c)}$ (zero-shot cross-context closure).}
+The logistic sigmoid is strictly invertible on $(0,1)$ via the logit function $\logit(b) \equiv \ln\frac{b}{1-b}$ (satisfying $\sigma(\logit(b)) = b$). Applying $\logit$ to Eq.~\eqref{eq:basal-sat} yields
+\[
+  m_i^{*(c)} = \sum_{j=1}^{N} W_{ij} x_j^{*(c)} + I_i^{(c)} = \logit\bigl(b_i^{(c)}\bigr),
+\]
+so we can solve explicitly for the unknown cell-line drive $I_i^{(c)}$ in terms of the observed control state and $\bfW$:
+\begin{equation}
+  I_i^{(c)}(\bfW) = \logit\bigl(b_i^{(c)}\bigr) - \sum_{j=1}^{N} W_{ij}\, x_j^{*(c)}.
+  \label{eq:elim-I}
+\end{equation}
+Substituting Eq.~\eqref{eq:elim-I} back into $m_i^{(c)}(\bfx) = \sum_j W_{ij} x_j + I_i^{(c)}$ cancels the reference level and produces
+\begin{equation}
+  m_i^{(c)}(\bfx) = \logit\bigl(b_i^{(c)}\bigr) + \sum_{j=1}^{N} W_{ij}\bigl(x_j - x_j^{*(c)}\bigr).
+  \label{eq:centered-field}
+\end{equation}
+This step is the key to \emph{zero-shot transfer across cell lines}: we never have to fit $I_i^{(c)}$ on perturbation data from a new cell line $c_{\text{test}}$. Observing only its unperturbed control mean $\bar{\bfx}^{(c_{\text{test}},0)} \approx \bfx^{*(c_{\text{test}})}$ automatically locks in $b_i^{(c_{\text{test}})}$ and eliminates $I_i^{(c_{\text{test}})}$ analytically.
+
+\paragraph{Passage 4 --- First-order Taylor expansion and the Jacobian matrix.}
+Consider a small displacement $\bfx = \bfx^{*(c)} + \delta\bfx$ around equilibrium, where the deterministic drift is $f_i^{(c)}(\bfx) = -\gamma_i x_i + V_i\,\sigma(m_i^{(c)}(\bfx))$ and $f_i^{(c)}(\bfx^{*(c)}) = 0$. Taking partial derivatives with respect to $x_j$ via the chain rule and using Eq.~\eqref{eq:sig-deriv}:
+\[
+  J_{ij}^{(c)} \equiv \left.\frac{\partial f_i^{(c)}}{\partial x_j}\right|_{\bfx^{*(c)}}
+  = -\gamma_i \delta_{ij} + V_i\,\sigma'\bigl(m_i^{*(c)}\bigr)\,\frac{\partial m_i^{(c)}}{\partial x_j}
+  = -\gamma_i \delta_{ij} + V_i\, b_i^{(c)}\bigl(1 - b_i^{(c)}\bigr)\, W_{ij},
+\]
+where $\delta_{ij}$ is the Kronecker delta ($1$ if $i = j$, $0$ otherwise). Collecting into matrix form with $\bfGamma = \diag(\gamma_i)$, $\bfV = \diag(V_i)$, and $\bfB^{(c)} = \diag(\bfb^{(c)})$ gives:
+\begin{equation}
+  \bfJ^{(c)} = -\bfGamma + \bfV\,\bfB^{(c)}\bigl(\bfI - \bfB^{(c)}\bigr)\bfW.
+  \label{eq:jacobian}
+\end{equation}
+To first order, introducing a small constant external forcing vector $\bfu$ (such as a CRISPRi repression term on node $k$) shifts the steady state to satisfy linear force balance:
+\begin{equation}
+  \bfJ^{(c)}\,\delta\bfx + \bfu = \mathbf{0}
+  \quad\Longleftrightarrow\quad
+  -\bfJ^{(c)}\,\delta\bfx = \bfu.
+  \label{eq:force-balance}
+\end{equation}
+
+\paragraph{Passage 5 --- Transformation to relative perturbations (exact equivalence to PREI).}
+Define the relative perturbation vector $r_i \equiv \delta x_i / x_i^{*(c)}$, so that $\delta\bfx = \bfX^{*(c)}\bfr$ where $\bfX^{*(c)} = \diag(\bfx^{*(c)})$. From Eq.~\eqref{eq:basal-sat}, note the exact diagonal matrix identity
+\begin{equation}
+  \bfX^{*(c)} = \bfGamma^{-1}\bfV\bfB^{(c)}
+  \quad\Longleftrightarrow\quad
+  \bfGamma\,\bfX^{*(c)} = \bfV\bfB^{(c)}.
+  \label{eq:diag-id}
+\end{equation}
+Substitute $\delta\bfx = \bfX^{*(c)}\bfr$ and Eq.~\eqref{eq:jacobian} into Eq.~\eqref{eq:force-balance}:
+\[
+  \Bigl[\bfGamma\,\bfX^{*(c)} - \bfV\bfB^{(c)}\bigl(\bfI - \bfB^{(c)}\bigr)\bfW\,\bfX^{*(c)}\Bigr]\bfr = \bfu.
+\]
+Using Eq.~\eqref{eq:diag-id} to replace $\bfGamma\bfX^{*(c)}$ with $\bfV\bfB^{(c)}$, every term on the left now carries the exact left factor $\bfV\bfB^{(c)}$! Left-multiplying both sides by $(\bfV\bfB^{(c)})^{-1}$ cancels it completely:
+\[
+  \Bigl[\bfI - \bigl(\bfI - \bfB^{(c)}\bigr)\bfW\,\bfX^{*(c)}\Bigr]\bfr = (\bfV\bfB^{(c)})^{-1}\bfu.
+\]
+Finally, substituting $\bfX^{*(c)} = \bfV\bfGamma^{-1}\bfB^{(c)}$ (diagonal matrices commute) produces the exact linear-response system:
+\begin{equation}
+  \bigl(\bfI - \bfA^{(c)}\bigr)\bfr = \tilde{\bfu},
+  \label{eq:linresp-sys}
+\end{equation}
+where we have defined the dimensionless shared interaction matrix $\bfK$, the context-modulated coupling matrix $\bfA^{(c)}$, and the dimensionless forcing $\tilde{\bfu}$:
+\begin{equation}
+  K_{ij} \equiv W_{ij}\,\frac{V_j}{\gamma_j},
+  \qquad
+  \bfA^{(c)} \equiv \diag\bigl(1 - \bfb^{(c)}\bigr)\,\bfK\,\diag\bigl(\bfb^{(c)}\bigr),
+  \qquad
+  \tilde{u}_i \equiv \frac{u_i}{V_i b_i^{(c)}} = \frac{u_i}{\gamma_i x_i^{*(c)}}.
+  \label{eq:prei-equiv}
+\end{equation}
+For global kinetic parameters ($\gamma_i = \gamma$, $V_i = V$), $\bfK = (V/\gamma)\bfW$. \emph{Equation~\eqref{eq:prei-equiv} proves that the PREI linear-response matrix $\bfA^{(c)}$ is not an arbitrary heuristic: it is identically the small-noise, linearized steady-state limit of InferenceBio's own sigmoidal SDE.} Note also the exact relation between the full Jacobian and $\bfA^{(c)}$:
+\[
+  \bfJ^{(c)} = -\bfGamma\bfX^{*(c)}\bigl(\bfI - \bfA^{(c)}\bigr)\bigl(\bfX^{*(c)}\bigr)^{-1}.
+\]
+
+\paragraph{Passage 6 --- The resolvent (Green's function) $\bfG^{(c)}$ and eliminating unknown forcing $\tilde{u}_k$.}
+Provided $\bfI - \bfA^{(c)}$ is invertible, define its inverse (the resolvent or network Green's function):
+\begin{equation}
+  \bfG^{(c)} \equiv \bigl(\bfI - \bfA^{(c)}\bigr)^{-1} = \bfI + \bfA^{(c)} + \bigl(\bfA^{(c)}\bigr)^2 + \bigl(\bfA^{(c)}\bigr)^3 + \cdots.
+  \label{eq:neumann}
+\end{equation}
+Whenever the Neumann series converges ($\rho(\bfA^{(c)}) < 1$), entry $G_{ik}^{(c)}$ has a vivid physical meaning: it sums the direct influence $k \to i$ (from $\bfA^{(c)}$), all two-step cascades $k \to l \to i$ (from $(\bfA^{(c)})^2$), and all higher-order indirect paths and feedback cycles returning through the network.
+
+For a single-gene perturbation targeting gene $k$ (whether modeled as a promoter drive shift $\Delta I_k$, partial silencing $V_k \to (1-\alpha_k)V_k$, or expression clamping), the forcing vector has a single nonzero entry: $\tilde{\bfu} = \tilde{u}_k \bfe_k$, where $\bfe_k$ is the $k$-th standard basis vector. Applying $\bfG^{(c)}$ to both sides of Eq.~\eqref{eq:linresp-sys} yields the relative response of every gene $i$:
+\[
+  r_i^{(c,k)} = G_{ik}^{(c)}\,\tilde{u}_k.
+\]
+In practice, we do not know the raw intracellular CRISPRi forcing strength $\tilde{u}_k$—but we \emph{do} observe the resulting on-target knockdown fraction on gene $k$ itself: $r_k^{(c,k)} = -\eta_k^{(c)}$ (for instance, $\eta_k^{(c)} = 0.8$ for an $80\%$ knockdown). Setting $i = k$ determines the effective forcing uniquely:
+\[
+  r_k^{(c,k)} = G_{kk}^{(c)}\,\tilde{u}_k = -\eta_k^{(c)}
+  \quad\Longrightarrow\quad
+  \tilde{u}_k = -\frac{\eta_k^{(c)}}{G_{kk}^{(c)}}.
+\]
+Substituting back for all genes $i$ eliminates $\tilde{u}_k$ completely and yields the exact \textbf{relative knockdown response law} (and its additive counterpart $\delta x_i^{(c,k)} = x_i^{*(c)} r_i^{(c,k)}$):
+\begin{equation}
+  R_{ik}^{(c)} \equiv r_i^{(c,k)} = -\eta_k^{(c)}\,\frac{G_{ik}^{(c)}}{G_{kk}^{(c)}},
+  \qquad
+  \delta x_i^{(c,k)} = -\eta_k^{(c)}\, x_i^{*(c)}\,\frac{G_{ik}^{(c)}}{G_{kk}^{(c)}}.
+  \label{eq:knockdown-law}
+\end{equation}
+
+\begin{remarkbox}[Physical Meaning of $G_{kk}^{(c)}$ and Self-Loops]
+The diagonal entry $G_{kk}^{(c)} = 1 + \sum_{n=2}^\infty [(\bfA^{(c)})^n]_{kk}$ measures \emph{feedback self-buffering} on target $k$: if negative feedback cycles try to restore gene $k$ when repressed ($G_{kk}^{(c)} < 1$), achieving an observed $80\%$ drop requires a stronger effective push $\tilde{u}_k = -\eta_k^{(c)}/G_{kk}^{(c)}$, which amplifies downstream effects by $1/G_{kk}^{(c)}$. In addition, self-loops are excluded ($K_{ii} = 0$) because within a single context a self-loop is confounded with rescaling the $i$-th row of $\bfK$.
+\end{remarkbox}
+
+\paragraph{Passage 7 --- Uniform cross-context stability via diagonal similarity.}
+A matrix $\bfA^{(c)}$ and any diagonal similarity transform $\bfB^{(c)}\bfA^{(c)}(\bfB^{(c)})^{-1}$ share the exact same eigenvalues. Applying this transform to Eq.~\eqref{eq:prei-equiv} cancels $\diag(\bfb^{(c)})$ on the right:
+\[
+  \bfB^{(c)}\bfA^{(c)}\bigl(\bfB^{(c)}\bigr)^{-1}
+  = \bfB^{(c)}\bigl(\bfI - \bfB^{(c)}\bigr)\bfK.
+\]
+Since the spectral radius is bounded above by the induced $\ell_\infty$ (maximum absolute row-sum) norm, and $b_i(1-b_i) \le \tfrac{1}{4}$ for every $b_i \in (0,1)$, we obtain a context-independent bound:
+\begin{equation}
+  \rho\bigl(\bfA^{(c)}\bigr)
+  \le \bigl\|\bfB^{(c)}\bigl(\bfI - \bfB^{(c)}\bigr)\bfK\bigr\|_\infty
+  \le \frac{1}{4}\max_{i} \sum_{j=1}^{N} |K_{ij}|
+  = \frac{1}{4}\|\bfK\|_\infty.
+  \label{eq:stability-bound}
+\end{equation}
+Thus $\|\bfK\|_\infty < 4$ guarantees $\rho(\bfA^{(c)}) < 1$ (convergence of the Neumann series~\eqref{eq:neumann}) and local Hurwitz stability of $\bfJ^{(c)}$ simultaneously for \emph{every} possible cell-line baseline $\bfb^{(c)} \in (0,1)^N$ (by Gershgorin's circle theorem, this holds even when $\gamma_i > 0$ differs across genes).
+
+% ============================================================================
+% PART III.2 - III.5: PROBLEM -> SOLUTION PASSAGES
+% ============================================================================
+\section{Dynamic Range and the Silent-Gene Singularity}
+\label{sec:additive-shift}
+
+\begin{problembox}[Problem --- Breakdown of Raw-UMI Relative Shifts Under Global Kinetics]
+Applying Eq.~\eqref{eq:knockdown-law} directly to real scRNA-seq counts causes three coupled failures:
+\begin{enumerate}
+  \item \textbf{Dynamic-range paradox:} Real counts span $10^5$ in magnitude. Under globally shared $V/\gamma$ (required to avoid the local-parameter degeneracy of Part~\ref{part:theory}), setting $V/\gamma$ for abundant genes forces low-expression transcription factors to have $b_j^{(c)} \sim 10^{-4}$, crushing $A_{ij}^{(c)} = (1-b_i)K_{ij}b_j$ and demanding $|K_{ij}| \sim 10^4$, which violently breaks Eq.~\eqref{eq:stability-bound}.
+  \item \textbf{Zero-division explosion:} Empirical relative ratios $Y_{ik}^{(c)} = (\bar{x}_i^{(c,k)} - \bar{x}_i^{(c,0)})/\bar{x}_i^{(c,0)}$ diverge ($0/0$) whenever dropout or silencing yields $\bar{x}_i^{(c,0)} \approx 0$.
+  \item \textbf{Impossible \emph{de novo} activation:} Because $\delta x_i^{(c,k)} = -\eta_k^{(c)} x_i^{*(c)} G_{ik}^{(c)}/G_{kk}^{(c)}$ multiplies by $x_i^{*(c)}$, any gene that is silent in the control state ($b_i^{(c)} = 0$) is mathematically forbidden from ever turning on.
+\end{enumerate}
+\end{problembox}
+
+\begin{solutionbox}[Solution --- Reference Standardization and Additive-Shift Coordinates]
+We resolve all three failures simultaneously without introducing inferred per-gene kinetic parameters:
+\begin{enumerate}
+  \item \textbf{Fixed reference standardization:} Transform raw molecule counts to variance-stabilized log-expression $z_i = \ln(1 + \mathrm{CP10K}_i)$ and fix a \emph{non-inferred} gene-wise capacity $z_i^{\max} > 0$:
+  \begin{itemize}
+    \item \emph{Transductive setting} (unperturbed control of the test cell line is available prior to fitting): set $z_i^{\max} = \max(z_{\min},\, \mathrm{p}_{99.5}^{\text{train+test NTC}}(z_i))$.
+    \item \emph{Strictly inductive setting} (new cell lines arrive after fitting): set $z_i^{\max} = 1.2 \times \max(z_{\min},\, \mathrm{p}_{99.5}^{\text{train}}(z_i))$ for headroom.
+  \end{itemize}
+  Define dimensionless activity $x_i^{(c)} = z_i^{(c)} / z_i^{\max} \in [0, 1]$ with global $\gamma = V = 1$ (so $\bfK = \bfW$). Unseen cell lines require zero parameter fitting: $b_i^{(c_{\text{test}})} = \mathrm{clip}(\bar{z}_i^{(c_{\text{test}},0)}/z_i^{\max},\, \epsilon_b,\, 1 - \epsilon_b)$.
+  \item \textbf{Additive-shift response operator:} Instead of dividing by $b_i^{(c)}$, work directly in additive shifts $Y_{ik}^{\add,(c)} \equiv \bar{x}_i^{(c,k)} - \bar{x}_i^{(c,0)}$ using the similarity-transformed Jacobian $\tilde{\bfA}^{(c)} = \bfS^{(c)}\bfW$, where $\bfS^{(c)} = \diag(s_1^{(c)},\dots,s_N^{(c)})$ has floored susceptibility $s_i^{(c)} = \max\bigl(s_{\min},\, b_i^{(c)}(1 - b_i^{(c)})\bigr)$ (e.g., $s_{\min} = \epsilon_b(1-\epsilon_b) \approx 0.0475$ for $\epsilon_b = 0.05$):
+  \begin{equation}
+    \tilde{\bfG}^{(c)} = \bigl(\bfI - \bfS^{(c)}\bfW\bigr)^{-1},
+    \qquad
+    \widehat{\Delta x}_{ik}^{(c)}(\bfW)
+    = \Delta x_{kk}^{(c)}\,\frac{\tilde{G}_{ik}^{(c)}}{\tilde{G}_{kk}^{(c)}}
+    = -\eta_k^{(c)} b_k^{(c)}\,\frac{\tilde{G}_{ik}^{(c)}}{\tilde{G}_{kk}^{(c)}}.
+    \label{eq:additive-law}
+  \end{equation}
+\end{enumerate}
+On unclipped expressed genes, $\tilde{\bfA}^{(c)} = \bfB^{(c)}\bfA^{(c)}(\bfB^{(c)})^{-1}$ implies $\tilde{G}_{ik}^{(c)}/\tilde{G}_{kk}^{(c)} = (b_i^{(c)}/b_k^{(c)})\,G_{ik}^{(c)}/G_{kk}^{(c)}$, recovering Eq.~\eqref{eq:knockdown-law} identically. On silent genes ($\bar{x}_i^{(c,0)} = 0$), observed targets $Y_{ik}^{\add,(c)}$ remain completely finite, and the floor $s_i^{(c)} \ge s_{\min} > 0$ permits genuine \emph{de novo} upregulation.
+\end{solutionbox}
+
+\section{Closed-Loop Inference, Structural Priors, and Hub Stability}
+
+\begin{problembox}[Problem --- Biased Reciprocity Priors, Hub Throttling, and Unseen Targets]
+As established in Table~\ref{tab:prei-pitfalls}, enforcing $100\%$ edge reciprocity and sign-balance does not reflect asymmetric transcription-factor $\to$ target biology; imposing a hard row-$\ell_1$ cap $\|\bfW\|_\infty \le 3.75$ throttles biological hubs and degrades predictive skill; and truly unseen targets $u \notin \bigcup_c \calS_c$ receive zero direct perturbation likelihood signal.
+\end{problembox}
+
+\begin{solutionbox}[Solution --- Closed-Loop Weighted Energy, Directed MDL, and Pole-Guarded Stability]
+We define the total Hamiltonian (negative log posterior) $\calE(\bfW) = \calE_{\lik}(\bfW) + \calE_{\mathrm{prior}}(\bfW)$ with three components:
+\begin{enumerate}
+  \item \textbf{Closed-loop heteroscedastic data energy:} Using arbitrary non-negative precision weights $T_{ik}^{(c)} \ge 0$ (reflecting cell counts $R_{c,k}$ and gene variance) with exact target-gene masking $T_{kk}^{(c)} = 0$:
+  \begin{equation}
+    \calE_{\lik}(\bfW) = \frac{1}{2}\sum_{c=1}^{C}\sum_{k \in \calS_c}\sum_{i=1}^{N}
+      T_{ik}^{(c)}\Bigl(\widehat{\Delta x}_{ik}^{(c)}(\bfW) - Y_{ik}^{\add,(c)}\Bigr)^2.
+    \label{eq:elik}
+  \end{equation}
+  Unlike local regression, Eq.~\eqref{eq:elik} optimizes the \emph{exact closed-loop response} directly, eliminating errors-in-variables attenuation from noisy regressors. Its exact gradient (used for fast continuous $\ell_1$/elastic-net warm-starting) follows from a single matrix adjoint identity:
+  \begin{equation}
+    \frac{\partial \calE_{\lik}}{\partial \bfW}
+    = \sum_{c=1}^{C} \bfS^{(c)}\bigl(\tilde{\bfG}^{(c)}\bigr)^\top \tilde{\bfLambda}^{(c)} \bigl(\tilde{\bfG}^{(c)}\bigr)^\top,
+    \label{eq:adjoint-grad}
+  \end{equation}
+  where for $k \in \calS_c$, $\tilde{\Lambda}_{ik}^{(c)} = \frac{\Delta x_{kk}^{(c)}}{\tilde{G}_{kk}^{(c)}} T_{ik}^{(c)}(\widehat{\Delta x}_{ik}^{(c)} - Y_{ik}^{\add,(c)})$ for $i \neq k$, and $\tilde{\Lambda}_{kk}^{(c)} = -\frac{\Delta x_{kk}^{(c)}}{(\tilde{G}_{kk}^{(c)})^2}\sum_{l \neq k} T_{lk}^{(c)}(\widehat{\Delta x}_{lk}^{(c)} - Y_{lk}^{\add,(c)})\tilde{G}_{lk}^{(c)}$ (and $\tilde{\Lambda}_{ik}^{(c)} = 0$ for $k \notin \calS_c$).
+  \item \textbf{Directed asymmetric MDL prior plus optional external biology:}
+  \begin{equation}
+    \calE_{\mathrm{prior}}(\bfW)
+    = \Sigma_{\mathrm{DC\text{-}SBM}}\bigl(\bfA_{\mathrm{adj}},\, \bfb_{\mathrm{hier}}\bigr)
+    + \Sigma_{\quant}\bigl(\bfW \mid \bfA_{\mathrm{adj}},\, \lambda,\, \Delta\bigr)
+    + \calE_{\ext}(\bfW).
+  \end{equation}
+  The directed nested DC-SBM captures asymmetric hub out-degrees and modular pathways without assuming reciprocity; $\Sigma_{\quant}$ enforces sparse discrete weight reuse without shrinkage; and $\calE_{\ext}$ optionally incorporates calibrated unary (e.g., chromatin binding/accessibility) and pairwise co-regulation log-likelihood ratios to supply information on unperturbed targets.
+  \item \textbf{Hub-safe stability preserving detailed balance:} We remove the global row-$\ell_1$ cap $\|\bfW\|_\infty \le 3.75$. During Markov chain sampling, we enforce only a symmetric per-edge magnitude bound $|W_{ij}| \le W_{\max}$ and the exact Sherman--Morrison pole guard $1 - s_i^{(c)}\Delta W_{ij}\tilde{G}_{ji}^{(c)} > \epsilon_{\det} > 0$, which blocks sign flips of $\det(\bfI - \tilde{\bfA}^{(c)})$ while preserving exact detailed balance. True Hurwitz stability,
+  \begin{equation}
+    \max_c \max_a\, \mathrm{Re}\,\lambda_a\bigl(\tilde{\bfA}^{(c)}\bigr) \le 1 - \delta_{\mathrm{stab}}
+    \qquad (\text{e.g., } \delta_{\mathrm{stab}} = 0.05),
+  \end{equation}
+  is enforced \emph{post hoc} (or inside a delayed-acceptance filter) rather than by periodic rollbacks that would break detailed balance.
+\end{enumerate}
+\end{solutionbox}
+
+\section{Strong Nonlinearity and the Linear-Closure Gap}
+
+\begin{problembox}[Problem --- Curvature Bias Under Strong Knockdowns]
+For deep CRISPRi knockdowns ($\eta_k \approx 0.8$--$1.0$), large shifts $|\delta m_i| \gtrsim 1$ probe the curved tails of the logistic sigmoid. Linear response incurs second-order curvature error $\calO\bigl(\tfrac{1}{2}b_i(1-b_i)(1-2b_i)(\delta m_i)^2\bigr)$, creating systematic mismatch if linear-inferred weights are later propagated through the full nonlinear dynamics.
+\end{problembox}
+
+\begin{solutionbox}[Solution --- Exact Nonlinear Steady State via the Implicit Function Theorem]
+On the compact regulatory core of size $K \le 150$, we solve the exact coupled nonlinear fixed-point system for every condition $k \in \calS_c$ (with $x_k^* = (1 - \eta_k^{(c)}) b_k^{(c)}$ clamped and $i \neq k$ free):
+\begin{equation}
+  F_i\bigl(\bfx^{*(c,k)},\, \bfW\bigr)
+  = -x_i^{*(c,k)} + \sigma\!\left(\logit\bigl(b_i^{(c)}\bigr) + \sum_{j=1}^{K} W_{ij}\bigl(x_j^{*(c,k)} - b_j^{(c)}\bigr)\right) = 0,
+  \label{eq:nl-fp}
+\end{equation}
+via damped Newton iteration. Instead of differentiating through the Newton iterations, the \textbf{Implicit Function Theorem (IFT)} delivers the exact gradient from a single linear adjoint solve restricted to the $(K-1) \times (K-1)$ free submatrix (fixing $v_k^{(c,k)} = 0$):
+\begin{equation}
+  \bigl(\bfJ_{-k,-k}^{(c,k)}\bigr)^\top \bfv_{-k}^{(c,k)} = -\frac{\partial \calE}{\partial \bfx_{-k}^{*(c,k)}},
+  \qquad
+  \frac{\partial \calE}{\partial W_{ij}} = +\sum_{c,k} s_i^{*(c,k)}\, v_i^{(c,k)}\bigl(x_j^{*(c,k)} - b_j^{(c)}\bigr),
+  \label{eq:ift-adjoint}
+\end{equation}
+where $s_i^{*(c,k)} = x_i^{*(c,k)}(1 - x_i^{*(c,k)})$. Equation~\eqref{eq:ift-adjoint} powers both exact nonlinear MAP warm-starting and Metropolis--Hastings \emph{delayed-acceptance} (or importance reweighting) to map fast linear-response posterior samples onto the exact nonlinear steady-state posterior before prediction.
+\end{solutionbox}
+
+\section{Genome-Wide Scaling (\texorpdfstring{$N \approx 20{,}000$}{N approx 20,000}) and Calibrated Single-Cell Prediction}
+
+\begin{problembox}[Problem --- Scaling Beyond Dense Cores and Calibrating Differential Expression]
+Direct matrix-inverse inference scales as $\calO(CN^2)$ per accepted edge update—intractable at $N = 20{,}000$. Furthermore, predicting only a mean vector leaves differential-expression metrics uncalibrated, whereas generating synthetic cells with Gaussian CIR noise ignores negative-binomial scRNA-seq overdispersion and zero-inflation.
+\end{problembox}
+
+\begin{solutionbox}[Solution --- Two-Level Block Lower-Triangular Architecture and Empirical Noise Transport]
+We exploit the hierarchical structure of gene regulation by partitioning the $N$ genes into a compact \textbf{recurrent regulatory core} $\calT$ of size $K \in [50, 200]$ (top perturbed transcription factors, optionally augmented with non-negative matrix factorization gene programs representing non-TF pathways) and $N - K$ \textbf{feed-forward effector genes} $\calE$:
+\begin{enumerate}
+  \item \textbf{Exact block inverse:} Because effectors have no outgoing edges back into the core, the full coupling matrix is block lower-triangular and inverts analytically:
+  \begin{equation}
+    \tilde{\bfA}^{(c)} = \begin{pmatrix} \tilde{\bfA}_{\calT\calT}^{(c)} & \mathbf{0} \\ \tilde{\bfA}_{\calE\calT}^{(c)} & \mathbf{0} \end{pmatrix}
+    \quad\Longrightarrow\quad
+    \tilde{\bfG}^{(c)} = \begin{pmatrix} \tilde{\bfG}_{\calT\calT}^{(c)} & \mathbf{0} \\ \tilde{\bfA}_{\calE\calT}^{(c)}\,\tilde{\bfG}_{\calT\calT}^{(c)} & \bfI_{N-K} \end{pmatrix}.
+    \label{eq:block-tri}
+  \end{equation}
+  Bayesian closed-loop inference is confined solely to the $K \times K$ core $\bfW_{\calT\calT}$, while all $N - K$ rows of the readout matrix $\bfW_{\calE\calT}$ decouple completely and fit in parallel as independent $K$-dimensional sparse regressions.
+  \item \textbf{Amortized projection for unseen non-core targets ($u \in \calE$):} When an unperturbed gene lies outside $\calT$, a learned encoder $\bfh_u = f_{\mathrm{enc}}(\mathrm{emb}_u) \in \R^K$ built from prior biological gene embeddings (sequence, pathway, or interaction representations) maps the knockdown into an effective core forcing $\tilde{\bfu}_{\calT} = -\eta_u \bfh_u$ propagated through the mechanistic core. To guard against hidden black-box complexity, this architecture must strictly outperform a direct linear embedding-regression baseline on held-out contexts and targets.
+  \item \textbf{Noise-preserving single-cell prediction:} For an unseen cell line $c_{\text{test}}$, we generate post-perturbation single-cell profiles by transporting posterior-ensemble shifts $\Delta \hat{z}^{(c_{\text{test}}, k, s)}$ (in log-normalized space) directly onto the empirical unperturbed control cells $z^{(c_{\text{test}}, 0, r)}$ (or resampling negative-binomial counts with the control cell line's empirical dispersion and library sizes). This preserves realistic variance and zero-inflation for calibrated DE testing. Full stochastic CIR-SDE ensemble integration (using $D_{\bs} = 2 D_{\st}$) is retained alongside it as a mechanistic ablation to test genuinely multimodal responses.
+\end{enumerate}
+\end{solutionbox}
+
+\section{Alternative Mathematical Formulations Considered}
+
+To clarify why the formulation above was selected, we also analyzed three alternative paradigms:
+
+\begin{itemize}
+  \item \textbf{Candidate (A) --- Node-Local Fixed-Point Residual (Equation-Error) MDL:} Taking $\Delta t \to \infty$ in the exact CIR moments~\eqref{eq:cir-mean}--\eqref{eq:cir-var} gives a purely node-local stationary likelihood evaluated over non-targeted genes $i \neq k$:
+  \begin{equation}
+    \ln P(\calD \mid \bfW, \bm{\theta})
+    = \sum_{c=1}^{C}\sum_{k \in \calS_c}\sum_{i \neq k}
+      \ln \calN\!\left(\bar{x}_i^{(c,k)} \;\middle|\;
+        \sigma\!\left(\logit\bigl(b_i^{(c)}\bigr) + \sum_{j \neq i} W_{ij}\,\Delta\bar{x}_j^{(c,k)}\right),\,
+        \tau_{c,k,i}^{-1}\right).
+    \label{eq:local-resid}
+  \end{equation}
+  Because each term depends only on the incoming row $i$ of $\bfW$, it retains sub-quadratic scalability and handles sigmoid nonlinearity naturally. However, using noisy empirical shifts $\Delta\bar{x}_j^{(c,k)}$ as regressors causes \emph{errors-in-variables attenuation} when cell counts $R_{c,k}$ are modest, mixes correlated downstream genes into causal parents, and provides no closed-loop stability guarantee. It is therefore ideal as a \emph{fast exploratory stage and warm-start}, not as the final closed-loop predictor.
+
+  \item \textbf{Candidate (C) --- First- and Second-Moment Continuous Lyapunov Matching:} In principle, fitting the empirical single-cell covariance $\hat{\bfSigma}^{(c,k)}$ via Eq.~\eqref{eq:lyapunov} (either through exact $\calO(N^3)$ Bartels--Stewart adjoints, empirical Frobenius residuals, or node-local diagonal variance equations $\gamma\Sigma_{ii} = D_{\st} x_{i,\safe}^* + V b_i(1-b_i)\sum_j W_{ij}\Sigma_{ji}$) injects extra information from spontaneous fluctuations. In real scRNA-seq, however, $\hat{\bfSigma}^{(c,k)}$ is dominated by library-size, cell-cycle, and transcriptional bursting rather than intrinsic CIR noise, is often rank-deficient ($R_{c,k} \le N$), remains blind to Weinreb's curl matrix $\bfQ$, and diagonal matching induces spurious direct edges between co-expressed genes (consistent with prior pilot results in which $71\%$ of indirect MSE stemmed from false direct edges). We therefore exclude exact Lyapunov matching from online inference and retain it solely as an offline ablation.
+
+  \item \textbf{Non-SDE Paradigms:} \emph{Static equilibrium Ising models} enforce symmetric couplings ($J_{ij} = J_{ji}$) and zero probability flux, making them incompatible with asymmetric gene regulation and continuous partial knockdowns (unlike kinetic Ising models, which require time-ordered transitions). \emph{Optimal transport and static flow-matching} methods excel at matching high-dimensional multimodal distributions, yet quadratic-cost static transport maps are gradients of convex potentials ($T = \nabla\phi$, enforcing zero curl and inheriting Weinreb's non-identifiability), yield no causal interaction graph $\bfW$, and lack the analytical cross-context transfer law~\eqref{eq:prei-equiv}.
+\end{itemize}
+
+% ============================================================================
+% PART IV
+% ============================================================================
+\part{Proposed Algorithmic and Computational Framework}
+\label{part:alg}
+
+\section{Locality Structure and Why Two Complementary Inference Engines Are Needed}
+
+The mathematical structure of Parts~\ref{part:theory} and~\ref{part:math} induces a sharp algorithmic divide in how single-edge posterior updates behave:
+
+\begin{itemize}
+  \item \textbf{Node-local likelihoods (e.g., Eq.~\eqref{eq:local-resid}):} Modifying a single directed edge $j \to i$ alters only the local input field $m_i$ of target node $i$, leaving every other node untouched. This locality permits safe independent updates across distinct targets, sub-quadratic $\calO(N\log^2 N)$ nearest-neighbor candidate proposals, and exact additive decomposition of multi-edge category moves.
+  \item \textbf{Non-local closed-loop likelihoods (e.g., Eq.~\eqref{eq:elik}):} Modifying $W_{ij}$ changes the inverse $\tilde{\bfG}^{(c)} = (\bfI - \bfS^{(c)}\bfW)^{-1}$ \emph{globally across all rows and columns}. Simultaneous multi-edge updates are non-additive (requiring higher-rank Woodbury corrections), standard unimodal bisection fails near Sherman--Morrison poles, and single-temperature chains freeze inside local basins.
+\end{itemize}
+
+Consequently, the cleanest computational framework pairs \textbf{two complementary inference engines} feeding a \textbf{fast hierarchical prediction engine}:
+
+\begin{enumerate}
+  \item \textbf{Engine I --- Multi-Context Node-Local Residual Sampler:} Implements Eq.~\eqref{eq:local-resid} with per-context basal offsets, sample-precision weights, native masking of knocked-down targets (excluding gene $k$ from its own residual while retaining $x_k$ as a regulator of all $i \neq k$), and optional unary structural priors. Complexity is $\calO(CP)$ per edge evaluation (with $P = |\calS_c|$ perturbations per context) and $\calO(N\log^2 N \cdot CP)$ for global candidate search—serving both as an interpretable baseline MVP and as a warm-start edge selector for Engine~II.
+
+  \item \textbf{Engine II --- Global Closed-Loop Sampler with Inner-Product Factorization and Parallel Tempering:} Evaluates the exact closed-loop energy~\eqref{eq:elik} on the $K$-node regulatory core coupled directly to the hierarchical directed DC-SBM and quantized-weight MDL entropy. Its speed and reliability rest on four algorithmic mechanisms:
+  \begin{itemize}
+    \item \emph{Exact inner-product factorization for arbitrary heteroscedastic weights:} Suppose we test $T_s$ candidate weight changes $\Delta w_t$ on edge $j \to i$. Setting $\alpha_t = s_i^{(c)}\Delta w_t / (1 - s_i^{(c)}\Delta w_t \tilde{G}_{ji}^{(c)})$ and $a_k = \tilde{G}_{jk}^{(c)}$, the perturbed column $k$ of $\tilde{\bfG}^{(c)}$ is a two-vector combination, so the predicted response vector is $\Delta\hat{\bfx}_k'^{(c)}(t) = \gamma_1(t)\tilde{\bfg}_k + \gamma_2(t)\tilde{\bfg}_i$ with
+    \[
+      \gamma_1(t) = \frac{\Delta x_{kk}^{(c)}}{\tilde{G}_{kk}^{(c)} + \alpha_t a_k \tilde{G}_{ik}^{(c)}},
+      \qquad
+      \gamma_2(t) = \alpha_t a_k \gamma_1(t).
+    \]
+    Expanding the weighted sum of squares with $T_{kk}^{(c)} = 0$ yields
+    \begin{equation}
+      \mathrm{WSS}_k^{(c)}(t)
+      = \gamma_1^2 A_k + \gamma_2^2 B_k + F_k + 2\gamma_1\gamma_2 C_k - 2\gamma_1 D_k - 2\gamma_2 E_k,
+      \label{eq:3gemv}
+    \end{equation}
+    where $F_k = \sum_l T_{lk}^{(c)}(Y_{lk}^{\add,(c)})^2$ is static, $A_k = \sum_l T_{lk}^{(c)}\tilde{G}_{lk}^2$ and $D_k = \sum_l T_{lk}^{(c)} Y_{lk}^{\add,(c)}\tilde{G}_{lk}$ are cached on accepted moves, and only three matrix-vector inner products—$B_k = \sum_l T_{lk}^{(c)}\tilde{G}_{li}^2$, $C_k = \sum_l T_{lk}^{(c)}\tilde{G}_{lk}\tilde{G}_{li}$, and $E_k = \sum_l T_{lk}^{(c)}Y_{lk}^{\add,(c)}\tilde{G}_{li}$—are computed per proposal. This works for \emph{any} non-factorizable $T_{ik}^{(c)}$, evaluates all $T_s$ candidate steps in $\calO(CK|\calS| + T_s(C|\calS| + L))$ (where $L = \calO(\log K)$ is the hierarchy depth), and updates the inverse on accepted moves in $\calO(CK^2)$.
+    \item \emph{Incremental hierarchical MDL deltas:} Directed DC-SBM edge moves update in $\calO(L)$ amortized time, quantized-weight histogram counts update in $\calO(1)$, and sparse external structural priors evaluate in $\calO(d_{\mathrm{prior}})$.
+    \item \emph{Wide-ladder replica-exchange parallel tempering:} To overcome the multi-basin freezing observed in Table~\ref{tab:prei-pitfalls}, we run $R = 8$--$16$ independent replicas across an adaptive inverse-temperature ladder spanning $\beta \in [0.02, 1.0]$ (targeting $25$--$40\%$ adjacent replica swap acceptance), initialized from continuous adjoint-$\ell_1$ and Engine~I warm-starts, and supplemented with rank-$2$ edge-swap and block/category moves to escape collinear pathways.
+    \item \emph{Drift-free numerical resynchronization:} Cumulative rank-$1$ updates eventually accumulate floating-point rounding error, especially when $\rho(\tilde{\bfA}^{(c)})$ approaches $1$. Rather than using a blind fixed interval, we trigger exact LU re-inversion whenever the cumulative pole amplification exceeds $10^4$, after $250$ accepted moves, or whenever a cheap $\calO(CK^2)$ Freivalds randomized check (sampling a Rademacher vector $\bfz \in \{\pm 1\}^K$) detects $\|(\bfI - \tilde{\bfA}^{(c)})(\tilde{\bfG}^{(c)}\bfz) - \bfz\|_\infty > 10^{-8}$. This refresh alters no target probability and preserves detailed balance.
+  \end{itemize}
+
+  \item \textbf{Engine III --- Hierarchical Decoder and Ensemble Prediction Engine:} Evaluates the decoupled sparse effector rows $\bfW_{\calE\calT}$ in parallel ($\calO((N-K)K)$), propagates unseen non-core knockdowns through the encoder + core, filters/reweights core posterior draws using post-hoc Hurwitz stability and IFT nonlinear steady states~\eqref{eq:nl-fp}--\eqref{eq:ift-adjoint}, and synthesizes post-perturbation single-cell profiles via empirical control-residual transport (with full stochastic CIR-SDE integration, honoring $D_{\bs} = 2 D_{\st}$, as an ablation for multimodal regimes).
+\end{enumerate}
+
+\section{Comparative Pros and Cons Summary}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}p{0.29\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Method / Regime} & \textbf{Key Advantages} & \textbf{Key Risks \& Limitations} & \textbf{Role in Plan} \\
+\midrule
+\textbf{Node-local residual} (Engine~I, Cand.~A) & Sub-quadratic $\calO(N\log^2 N)$ search; retains nonlinear sigmoid; natural target masking; fast and low risk. & Errors-in-variables attenuation at low $R_{c,k}$; confounding leakage; no closed-loop stability control. & Stage~1 MVP \& warm-start \\[4pt]
+\textbf{Global linear-response + MDL} (Engine~II + IFT) & Eliminates errors-in-variables; exact heteroscedastic $\calO(CK|\calS|)$ line sweeps; directed DC-SBM + optional priors; non-singular silent genes. & Mixing may stall for $K \ge 100$ (cf.\ Table~\ref{tab:prei-pitfalls}); needs IFT refinement for strong nonlinearity; blind to unperturbed targets without priors. & Stage~2 core (MAP+MDL fallback) \\[4pt]
+\textbf{1st + 2nd moment Lyapunov} (Cand.~C) & Uses full single-cell covariance; exact $\Delta t \to \infty$ CIR variance limit. & Severe scRNA-seq noise mismatch; rank-deficient $\hat{\bfSigma}$; Weinreb curl ambiguity; $\calO(N^3)$ exact step. & Cut from core (offline ablation) \\[4pt]
+\textbf{Two-level core + decoder + transport} (Engine~III) & Only tractable path to $N = 20{,}000$; exact block inverse; generalizes to unseen non-core targets; calibrated DE tests. & Ignores effector-to-core feedback (e.g., splicing, chromatin); must beat linear embedding regression; static $\bfW$ ignores enhancer gating. & Stage~3 full system (gated) \\
+\bottomrule
+\end{tabularx}
+\caption{Synthesis of theoretical strengths, statistical risks, and planned role of each candidate formulation.}
+\label{tab:pros-cons}
+\end{table}
+
+\section{Staged Validation Strategy and Go/No-Go Gates}
+
+To avoid investing heavy effort in unvalidated complexity, execution is organized into four gated stages, where each stage must clear quantitative acceptance criteria before advancing:
+
+\begin{enumerate}
+  \item \textbf{Stage 0 --- Benchmark Design, Standardization, and Strong Baselines:} Establish the exact differential-expression evaluation suite, reference-standardized additive-shift preprocessing, a realistic \emph{asymmetric} synthetic benchmark (no forced reciprocity, no gauge sign-balance, partial/bimodal $\eta_k$, negative-binomial dropout, truly unseen targets without structural hints), and four mandatory baselines: zero shift, context mean-shift, linear/ridge regression on gene embeddings plus mean-shift, and continuous adjoint-$\ell_1$ linear response.
+  \item \textbf{Stage 1 --- Node-Local Multi-Context MVP (Engine~I):} Validate incremental entropy exactness, target-masking invariance, and noise-constant consistency ($D_{\bs} = 2 D_{\st}$), then compare empirical control-residual transport against stochastic CIR-SDE rollout. \emph{Gate~1:} must outperform zero and context mean-shift on both asymmetric synthetic data and a curated multi-context real subset ($\sim 100$ transcription factors across two cell lines).
+  \item \textbf{Stage 2 --- Global Closed-Loop Core (Engine~II + IFT):} Verify exact rank-$1$/higher-rank inverse updates against brute-force inversion, confirm pole-guard and drift-resync invariance, verify finite-difference accuracy of IFT adjoints, and run detailed-balance enumeration on small graphs. \emph{Gate~2:} achieve strict convergence ($\hat{R} \le 1.05$, bulk and tail $\mathrm{ESS} \ge 200$, adjacent swap rate $\in [0.2, 0.5]$) for $K = 40$ and $K = 100$ while outperforming continuous adjoint-$\ell_1$ out of context. \emph{Fallback:} if full MCMC mixing stalls at $K \ge 100$, pivot explicitly to a multi-start adjoint-MAP plus quantized-MDL local ensemble (honestly framed as a finite-budget point ensemble rather than a calibrated posterior).
+  \item \textbf{Stage 3 --- Genome-Wide Two-Level System (Engine~III):} Combine the $K$-node regulatory core with parallel sparse effector readouts, an amortized gene-embedding perturbation encoder, and optional context-specific chromatin-accessibility edge gating. \emph{Gate~3:} on held-out cell lines and unseen targets, the mechanistic hybrid must strictly outperform the linear embedding-regression baseline across discrimination, magnitude, and DE-fidelity metrics.
+\end{enumerate}
+
+\section{Key Research Decisions Before Proceeding}
+
+\begin{enumerate}
+  \item \textbf{Primary scientific target:} Should the immediate priority be a competitive Virtual Cell Challenge prediction benchmark (emphasizing Stages~0, 1, and~3 with calibrated residual transport and embedding encoding), a methodological follow-up paper to \textsc{InferenceBio} (emphasizing Stages~1--2 causal graph identifiability and posterior mixing), or a coordinated two-track effort?
+  \item \textbf{Benchmark scale and compute budget:} Should initial validation operate on a curated multi-context perturbation subset ($K \approx 100$ regulators) on local CPU resources, or scale immediately to GPU-accelerated genome-wide runs?
+  \item \textbf{Prior biological knowledge:} Which external structural priors (e.g., transcription-factor binding, chromatin accessibility gating, protein--protein interactions) and gene embeddings should enter the Stage~0 baselines and Stage~2--3 priors?
+  \item \textbf{Historical diffusion-factor convention:} Should the factor-of-2 correction ($D_{\bs} = 2 D_{\st}$) be adopted universally for all forward perturbation simulations (retaining an explicit legacy option for reproducing earlier manuscript figures), or applied solely within the new static-perturbation framework?
+\end{enumerate}
+
+\end{document}
