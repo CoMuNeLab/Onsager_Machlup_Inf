@@ -273,3 +273,224 @@ def make_synthetic_perturb_anndata(
     adata = ad.AnnData(X=X, obs=obs)
     adata.var_names = gene_names
     return adata
+
+
+def _parse_replogle_obs_gene(idx_vals):
+    out = []
+    for s in idx_vals:
+        parts = str(s).split("_")
+        out.append(parts[1] if len(parts) >= 2 else str(s))
+    return np.asarray(out, dtype=object)
+
+
+def _cpm_log1p(X, target_sum=1e4):
+    rs = np.maximum(X.sum(axis=1, keepdims=True), 1.0)
+    return np.log1p(X * (target_sum / rs))
+
+
+def load_replogle_pseudobulk_pair(
+    k562_path,
+    rpe1_path,
+    n_genes=50,
+    min_knockdown=0.25,
+    min_cells=25,
+    min_ctrl_expr=0.2,
+    eps_b=0.05,
+    var_floor=1e-4,
+    target_sum=1e4,
+):
+    """
+    Load and align Replogle et al. (2022, Cell) K562_essential & rpe1 raw pseudobulk
+    AnnData files into a clean multi-context Engine II dataset.
+
+    Steps:
+      1. Library-size normalize each pseudobulk row to `target_sum` UMIs and apply log1p.
+      2. Align on Ensembl IDs (unique transcripts) shared in both `var` and perturbed in
+         both `obs` with knockdown >= `min_knockdown` (i.e. fold_expr <= 1 - min_knockdown),
+         `num_cells_filtered >= min_cells`, and baseline raw expression >= `min_ctrl_expr`.
+         (For duplicate transcripts of the same gene, keeps the one with more cells.)
+      3. Rank shared genes by mean off-diagonal RMS perturbation effect across BOTH cell
+         lines (excluding the diagonal self-knockdown) and select the top `n_genes`.
+      4. Scale log1p expression by ONE shared constant `scale` across both cell lines so
+         values sit in [0, 1] while preserving true lineage baseline differences (b_K562 != b_RPE1).
+      5. Compute empirical heteroscedastic precision T_ctx[i, k] from the 109 K562 and 130
+         RPE1 non-targeting control pseudobulks (adjusted by cell count ratio), with exact
+         diagonal masking T_ctx[k, k] = 0.0.
+
+    Returns
+    -------
+    dict with keys:
+      N, C, gene_names, ensembl_ids, contexts, seen_targets,
+      b_list, s_list, Y_list, T_list, dx_diag_list, eta_list,
+      fold_expr_list, n_cells_list, ctrl_n_guides, scale, eps_b
+    """
+    a_k = ad.read_h5ad(k562_path)
+    a_r = ad.read_h5ad(rpe1_path)
+
+    def _prep(a):
+        X = _to_dense_float(a.X)
+        Xl = _cpm_log1p(X, target_sum=target_sum)
+        obs_g = _parse_replogle_obs_gene(a.obs.index)
+        var_g = a.var["gene_name"].astype(str).to_numpy()
+        var_ens = a.var.index.astype(str).to_numpy()
+        # Extract non-targeting controls
+        nt_mask = (obs_g == "non-targeting")
+        nt_cells = a.obs["num_cells_filtered"].to_numpy(dtype=np.float64)[nt_mask]
+        # Map gene symbol -> best obs row index (preferring higher num_cells_filtered)
+        n_cells_all = a.obs["num_cells_filtered"].to_numpy(dtype=np.float64)
+        fold_all = a.obs["fold_expr"].to_numpy(dtype=np.float64)
+        best_obs = {}
+        for i, g in enumerate(obs_g):
+            if g == "non-targeting":
+                continue
+            if not np.isfinite(fold_all[i]) or not np.isfinite(n_cells_all[i]):
+                continue
+            if g not in best_obs or n_cells_all[i] > n_cells_all[best_obs[g]]:
+                best_obs[g] = i
+        # Map gene symbol -> first matching var index (preferring higher mean)
+        mean_all = a.var["mean"].to_numpy(dtype=np.float64) if "mean" in a.var.columns else X.mean(axis=0)
+        best_var = {}
+        for j, g in enumerate(var_g):
+            if g not in best_var or mean_all[j] > mean_all[best_var[g]]:
+                best_var[g] = j
+        return {
+            "X_raw": X,
+            "X_log": Xl,
+            "nt_mask": nt_mask,
+            "nt_cells": nt_cells,
+            "n_cells_all": n_cells_all,
+            "fold_all": fold_all,
+            "best_obs": best_obs,
+            "best_var": best_var,
+            "var_ens": var_ens,
+            "mean_all": mean_all,
+        }
+
+    pk = _prep(a_k)
+    pr = _prep(a_r)
+
+    common_g = sorted(
+        set(pk["best_obs"]) & set(pr["best_obs"]) & set(pk["best_var"]) & set(pr["best_var"])
+    )
+    max_fold = 1.0 - float(min_knockdown)
+    elig = []
+    for g in common_g:
+        ik, jk = pk["best_obs"][g], pk["best_var"][g]
+        ir, jr = pr["best_obs"][g], pr["best_var"][g]
+        if pk["var_ens"][jk] != pr["var_ens"][jr]:
+            continue
+        if pk["fold_all"][ik] > max_fold or pr["fold_all"][ir] > max_fold:
+            continue
+        if pk["n_cells_all"][ik] < min_cells or pr["n_cells_all"][ir] < min_cells:
+            continue
+        if pk["mean_all"][jk] < min_ctrl_expr or pr["mean_all"][jr] < min_ctrl_expr:
+            continue
+        elig.append(g)
+
+    if len(elig) < n_genes:
+        raise ValueError(f"Only {len(elig)} eligible shared perturbed genes (< n_genes={n_genes}).")
+
+    # Rank eligible genes by standardized off-diagonal perturbation strength across BOTH lines
+    # (using z-scored shifts relative to each gene's control SD so high-expression genes don't dominate)
+    k_nt_log = pk["X_log"][pk["nt_mask"]]
+    r_nt_log = pr["X_log"][pr["nt_mask"]]
+    k_nt_mean = k_nt_log.mean(axis=0)
+    r_nt_mean = r_nt_log.mean(axis=0)
+    k_nt_sd = np.maximum(k_nt_log.std(axis=0, ddof=1), 0.05)
+    r_nt_sd = np.maximum(r_nt_log.std(axis=0, ddof=1), 0.05)
+
+    jk_all = np.array([pk["best_var"][g] for g in elig], dtype=int)
+    jr_all = np.array([pr["best_var"][g] for g in elig], dtype=int)
+    ik_all = np.array([pk["best_obs"][g] for g in elig], dtype=int)
+    ir_all = np.array([pr["best_obs"][g] for g in elig], dtype=int)
+
+    # Full-transcriptome off-target signal across all shared genes to avoid leaking small-module edges
+    M = len(elig)
+    Zk = (pk["X_log"][ik_all][:, jk_all] - k_nt_mean[None, jk_all]) / k_nt_sd[None, jk_all]
+    Zr = (pr["X_log"][ir_all][:, jr_all] - r_nt_mean[None, jr_all]) / r_nt_sd[None, jr_all]
+    np.fill_diagonal(Zk, 0.0)
+    np.fill_diagonal(Zr, 0.0)
+    score = 0.5 * (np.sqrt((Zk ** 2).mean(axis=1)) + np.sqrt((Zr ** 2).mean(axis=1)))
+    # Also ensure strong direct knockdown shift in log-space in both lines
+    dk_on = k_nt_mean[jk_all] - pk["X_log"][ik_all, jk_all]
+    dr_on = r_nt_mean[jr_all] - pr["X_log"][ir_all, jr_all]
+    score = np.where((dk_on > 0.15) & (dr_on > 0.15), score, -1.0)
+    top_idx = np.argsort(-score)[:n_genes]
+
+    gene_names = [elig[i] for i in top_idx]
+    jk_sel = jk_all[top_idx]
+    jr_sel = jr_all[top_idx]
+    ik_sel = ik_all[top_idx]
+    ir_sel = ir_all[top_idx]
+    ens_ids = [str(pk["var_ens"][j]) for j in jk_sel]
+
+    # Single global scale factor across both cell lines (99.5th percentile of control + pert log1p)
+    all_vals = np.concatenate([
+        k_nt_log[:, jk_sel].ravel(),
+        r_nt_log[:, jr_sel].ravel(),
+        pk["X_log"][ik_sel][:, jk_sel].ravel(),
+        pr["X_log"][ir_sel][:, jr_sel].ravel(),
+    ])
+    scale = float(max(np.quantile(all_vals, 0.999), 1.0))
+
+    b_list, s_list, Y_list, T_list, dx_list, eta_list = [], [], [], [], [], []
+    fold_list, ncells_list, ctrl_n_guides = [], [], []
+    N = n_genes
+    seen = np.arange(N, dtype=np.int64)
+
+    for p, nt_log, i_sel, j_sel in (
+        (pk, k_nt_log, ik_sel, jk_sel),
+        (pr, r_nt_log, ir_sel, jr_sel),
+    ):
+        ctrl_s = nt_log[:, j_sel] / scale
+        pert_s = p["X_log"][i_sel][:, j_sel] / scale  # shape (N_pert, N_gene)
+        b_c = np.clip(ctrl_s.mean(axis=0), 0.0, 1.0)
+        b_eff = np.clip(b_c, eps_b, 1.0 - eps_b)
+        s_c = b_eff * (1.0 - b_eff)
+
+        n_nt = ctrl_s.shape[0]
+        var_nt_guide = np.maximum(ctrl_s.var(axis=0, ddof=1), var_floor)
+        med_nt_cells = float(np.nanmedian(p["nt_cells"])) if p["nt_cells"].size else 100.0
+        n_cells_p = p["n_cells_all"][i_sel]
+
+        # Y_c[target_gene_i, pert_k]
+        Y_c = (pert_s - b_c[None, :]).T.copy()
+        dx_c = np.diag(Y_c).copy()
+        eta_c = np.clip(-dx_c / np.maximum(b_eff, eps_b), 0.0, 1.0)
+
+        T_c = np.zeros((N, N), dtype=np.float64)
+        for k in range(N):
+            ratio = med_nt_cells / max(float(n_cells_p[k]), 10.0)
+            se2 = np.maximum(var_nt_guide * (ratio + 1.0 / max(1, n_nt)), var_floor)
+            T_c[:, k] = 1.0 / se2
+            T_c[k, k] = 0.0
+
+        b_list.append(b_c)
+        s_list.append(s_c)
+        Y_list.append(Y_c)
+        T_list.append(T_c)
+        dx_list.append(dx_c)
+        eta_list.append(eta_c)
+        fold_list.append(p["fold_all"][i_sel].copy())
+        ncells_list.append(n_cells_p.copy())
+        ctrl_n_guides.append(int(n_nt))
+
+    return {
+        "N": N,
+        "C": 2,
+        "gene_names": gene_names,
+        "ensembl_ids": ens_ids,
+        "contexts": ["K562", "RPE1"],
+        "seen_targets": seen,
+        "b_list": b_list,
+        "s_list": s_list,
+        "Y_list": Y_list,
+        "T_list": T_list,
+        "dx_diag_list": dx_list,
+        "eta_list": eta_list,
+        "fold_expr_list": fold_list,
+        "n_cells_list": ncells_list,
+        "ctrl_n_guides": ctrl_n_guides,
+        "scale": scale,
+        "eps_b": float(eps_b),
+    }

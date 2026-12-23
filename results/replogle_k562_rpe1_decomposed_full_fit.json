@@ -1,0 +1,416 @@
+{
+  "explained_var_frac": [
+    0.6883957401989225,
+    0.8364486364238066
+  ],
+  "g_list": [
+    1.0,
+    1.151616887099736
+  ],
+  "noise_scale": 1.0,
+  "beta_min": 0.01,
+  "diagnostics": {
+    "energy": {
+      "max_rhat": 1.0753099315342123,
+      "median_rhat": 1.0753099315342123,
+      "min_bulk_ess": 196.23923752459646,
+      "median_bulk_ess": 196.23923752459646,
+      "min_tail_ess": 220.0
+    },
+    "weights": {
+      "max_rhat": 1.1894986962196799,
+      "median_rhat": 1.0093898773656798,
+      "min_bulk_ess": 53.90646815096534,
+      "median_bulk_ess": 220.0,
+      "min_tail_ess": 53.02468879872708
+    },
+    "swap_rates": [
+      0.9295454545454546,
+      0.9113636363636364,
+      0.8977272727272727,
+      0.8886363636363637,
+      0.8818181818181818,
+      0.8477272727272728,
+      0.8295454545454546,
+      0.7477272727272727,
+      0.7704545454545455,
+      0.6704545454545454,
+      0.6954545454545454,
+      0.7159090909090909,
+      0.759090909090909,
+      0.6681818181818182,
+      0.8431818181818181,
+      0.9340909090909091,
+      0.9681818181818181,
+      0.9704545454545455,
+      0.9704545454545455,
+      0.9840909090909091,
+      0.9681818181818181,
+      0.9659090909090909,
+      0.9840909090909091,
+      0.9727272727272728,
+      0.9840909090909091,
+      0.9659090909090909,
+      0.9863636363636363
+    ],
+    "min_swap_rate": 0.6681818181818182,
+    "mean_swap_rate": 0.8781986531986532,
+    "median_swap_rate": 0.9113636363636364,
+    "communication_barrier": 3.288636363636363,
+    "round_trips": 4,
+    "total_resyncs": 125,
+    "rank2_accepts": 10934
+  },
+  "n_edges_ge_08": 15,
+  "n_edges_ge_05": 35,
+  "enrichment_top20": {
+    "top_k": 20,
+    "top_same_complex": 0,
+    "background_same_complex": 310,
+    "total_directed_pairs": 2450,
+    "expected_same": 2.5306122448979593,
+    "odds_ratio": 0.0,
+    "fisher_p_greater": 1.0
+  },
+  "enrichment_top50": {
+    "top_k": 50,
+    "top_same_complex": 3,
+    "background_same_complex": 310,
+    "total_directed_pairs": 2450,
+    "expected_same": 6.326530612244898,
+    "odds_ratio": 0.435165292120036,
+    "fisher_p_greater": 0.962201455815634
+  },
+  "enrichment_p08": {
+    "top_k": 15,
+    "top_same_complex": 0,
+    "background_same_complex": 310,
+    "total_directed_pairs": 2450,
+    "expected_same": 1.8979591836734695,
+    "odds_ratio": 0.0,
+    "fisher_p_greater": 1.0
+  },
+  "top_edges": [
+    {
+      "source": "SUPT16H",
+      "target": "HSPA9",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Other",
+      "edge_prob": 0.9954545454545455,
+      "w_mean": 1.3481735159817352
+    },
+    {
+      "source": "DHX15",
+      "target": "EIF2S3",
+      "src_complex": "Spliceosome",
+      "tgt_complex": "Translation_eIF",
+      "edge_prob": 0.9772727272727273,
+      "w_mean": 1.4965116279069768
+    },
+    {
+      "source": "SUPT16H",
+      "target": "SNRPD1",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.9727272727272728,
+      "w_mean": 1.0934579439252337
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL6",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.9363636363636364,
+      "w_mean": 1.4733009708737863
+    },
+    {
+      "source": "RBM25",
+      "target": "RPL36",
+      "src_complex": "Spliceosome",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.9227272727272727,
+      "w_mean": 1.4137931034482758
+    },
+    {
+      "source": "WDR5",
+      "target": "PSMD6",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.9136363636363637,
+      "w_mean": 1.4713930348258706
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL36",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.9090909090909091,
+      "w_mean": 1.4675
+    },
+    {
+      "source": "WDR5",
+      "target": "PSMB6",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.8909090909090909,
+      "w_mean": 1.4604591836734695
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL17",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.8863636363636364,
+      "w_mean": 1.4628205128205127
+    },
+    {
+      "source": "WDR5",
+      "target": "PSMB2",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.8818181818181818,
+      "w_mean": 1.4845360824742269
+    },
+    {
+      "source": "SUPT16H",
+      "target": "LSM6",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.8818181818181818,
+      "w_mean": 1.2719072164948453
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL31",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.8727272727272727,
+      "w_mean": 1.5377604166666667
+    },
+    {
+      "source": "WDR5",
+      "target": "PSMC2",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.8227272727272728,
+      "w_mean": 1.3522099447513811
+    },
+    {
+      "source": "EIF3D",
+      "target": "WDR5",
+      "src_complex": "Translation_eIF",
+      "tgt_complex": "Transcription_Chromatin",
+      "edge_prob": 0.8136363636363636,
+      "w_mean": 1.4594972067039107
+    },
+    {
+      "source": "WDR5",
+      "target": "U2SURP",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Other",
+      "edge_prob": 0.8045454545454546,
+      "w_mean": 1.4081920903954803
+    },
+    {
+      "source": "SUPT16H",
+      "target": "EIF2S1",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Translation_eIF",
+      "edge_prob": 0.7954545454545454,
+      "w_mean": 1.1628571428571428
+    },
+    {
+      "source": "WDR5",
+      "target": "RPS6",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.7909090909090909,
+      "w_mean": 1.4339080459770115
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL35",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.7727272727272727,
+      "w_mean": 1.3970588235294117
+    },
+    {
+      "source": "SUPT16H",
+      "target": "EIF3D",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Translation_eIF",
+      "edge_prob": 0.7727272727272727,
+      "w_mean": 1.1808823529411765
+    },
+    {
+      "source": "WDR5",
+      "target": "SNRPC",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Other",
+      "edge_prob": 0.7681818181818182,
+      "w_mean": 1.4644970414201184
+    },
+    {
+      "source": "WDR5",
+      "target": "DARS",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "tRNA_Synthetase",
+      "edge_prob": 0.7545454545454545,
+      "w_mean": 1.4548192771084338
+    },
+    {
+      "source": "WDR5",
+      "target": "EIF3D",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Translation_eIF",
+      "edge_prob": 0.75,
+      "w_mean": 1.4530303030303031
+    },
+    {
+      "source": "RTF1",
+      "target": "HSPA9",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Other",
+      "edge_prob": 0.7454545454545455,
+      "w_mean": 1.5198170731707317
+    },
+    {
+      "source": "WDR5",
+      "target": "PSMA4",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.6909090909090909,
+      "w_mean": 1.449013157894737
+    },
+    {
+      "source": "WDR5",
+      "target": "RBM25",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.65,
+      "w_mean": 1.4475524475524475
+    },
+    {
+      "source": "NUP62",
+      "target": "PSMA3",
+      "src_complex": "Other",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.65,
+      "w_mean": 1.402097902097902
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL23",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.65,
+      "w_mean": 1.368881118881119
+    },
+    {
+      "source": "SUPT16H",
+      "target": "CNOT1",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Transcription_Chromatin",
+      "edge_prob": 0.6454545454545455,
+      "w_mean": 1.1654929577464788
+    },
+    {
+      "source": "WDR5",
+      "target": "CDC5L",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.6409090909090909,
+      "w_mean": 1.4361702127659575
+    },
+    {
+      "source": "SUPT16H",
+      "target": "RPL23",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.6181818181818182,
+      "w_mean": -0.9393382352941176
+    },
+    {
+      "source": "CNOT1",
+      "target": "PSMB3",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.6045454545454545,
+      "w_mean": 1.4323308270676691
+    },
+    {
+      "source": "WDR5",
+      "target": "RPL23A",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Ribosome",
+      "edge_prob": 0.6,
+      "w_mean": -1.3958333333333333
+    },
+    {
+      "source": "U2SURP",
+      "target": "RBM25",
+      "src_complex": "Other",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.55,
+      "w_mean": 1.1632231404958677
+    },
+    {
+      "source": "EIF3D",
+      "target": "AARS",
+      "src_complex": "Translation_eIF",
+      "tgt_complex": "tRNA_Synthetase",
+      "edge_prob": 0.5363636363636364,
+      "w_mean": 1.451271186440678
+    },
+    {
+      "source": "DHX15",
+      "target": "SNRNP200",
+      "src_complex": "Spliceosome",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.5136363636363637,
+      "w_mean": 1.3141592920353982
+    },
+    {
+      "source": "SUPT16H",
+      "target": "AARS",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "tRNA_Synthetase",
+      "edge_prob": 0.4863636363636364,
+      "w_mean": 1.2313084112149533
+    },
+    {
+      "source": "RBM25",
+      "target": "SUPT16H",
+      "src_complex": "Spliceosome",
+      "tgt_complex": "Transcription_Chromatin",
+      "edge_prob": 0.4863636363636364,
+      "w_mean": 1.1728971962616823
+    },
+    {
+      "source": "NUP62",
+      "target": "SUPT16H",
+      "src_complex": "Other",
+      "tgt_complex": "Transcription_Chromatin",
+      "edge_prob": 0.4727272727272727,
+      "w_mean": 1.4495192307692308
+    },
+    {
+      "source": "WDR5",
+      "target": "PSMB3",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Proteasome",
+      "edge_prob": 0.4727272727272727,
+      "w_mean": 1.3317307692307692
+    },
+    {
+      "source": "WDR5",
+      "target": "SLU7",
+      "src_complex": "Transcription_Chromatin",
+      "tgt_complex": "Spliceosome",
+      "edge_prob": 0.4727272727272727,
+      "w_mean": 1.3100961538461537
+    }
+  ],
+  "elapsed_s": 66.96160642599989
+}

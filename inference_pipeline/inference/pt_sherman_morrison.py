@@ -29,6 +29,20 @@ from inference_pipeline.inference.baselines import (
     linear_adjoint_loss_and_grad,
     nonlinear_ift_loss_and_grad,
 )
+from inference_pipeline.inference.pt_cpp_backend import (
+    CPP_AVAILABLE,
+    cpp_apply_rank1_update_cpn,
+    cpp_eval_3gemv_line_cpn,
+    cpp_eval_cached_lik,
+    cpp_exact_resync_cpn,
+    cpp_freivalds_check_and_resync,
+    cpp_gibbs_move_sbm,
+    cpp_gibbs_move_sbm_fast,
+    cpp_rank2_commit,
+    cpp_rank2_eval_lik,
+    cpp_sub_sweep_no_sbm,
+    make_replica_cpp_ptrs,
+)
 from inference_pipeline.data_generation.perturb_data import solve_nonlinear_fixed_point
 
 
@@ -750,15 +764,14 @@ def _build_nested_block_state(W, use_deg_corr=True):
 
 def _attempt_rank2_swap(
     rep, w_grid, zero_idx, S_ctx, T_cpn, seen, dx_diag, F_static,
-    p_unary, beta_r, use_sbm, n_dir, eps_det, rng,
+    p_unary, beta_r, use_sbm, n_dir, eps_det, rng, use_cpp=False,
 ):
     """
     Exact symmetric rank-2 edge-swap move (preserving E and weight counts, so d_mdl = 0):
       - With prob 0.5: edge reversal (u -> v) => (v -> u) keeping weight w
       - With prob 0.5: parent swap   (u1 -> v) => (u2 -> v) keeping weight w
-    Uses sequential exact two-step Sherman-Morrison on a scratch copy of G only when
-    an active edge exists; exact C++ NestedBlockState two-step delta.
-    Accepts both (C, P, N) T_cpn (preferred) and legacy (C, N, P) T_ctx layouts via rep flags.
+    Uses sequential exact two-step Sherman-Morrison on caller-owned scratch buffers
+    (C++/Eigen3 zero-alloc fast path when `use_cpp=True` and `GtS_cpn` is present).
     """
     use_cpn = "GtS_cpn" in rep
     W = rep["W"]
@@ -784,64 +797,79 @@ def _attempt_rank2_swap(
             return False
 
     C = S_ctx.shape[0]
-    # Check first Sherman-Morrison pole (remove u1 -> v1)
-    alphas1 = np.empty(C, dtype=np.float64)
-    dens1 = np.empty(C, dtype=np.float64)
-    for c in range(C):
-        dA1 = S_ctx[c, v1] * (-w_val)
-        den1 = 1.0 - dA1 * rep["G"][c, u1, v1]
-        if den1 <= eps_det:
-            return False
-        alphas1[c] = dA1 / den1
-        dens1[c] = den1
-
-    # Compute intermediate G_tmp after step 1 (remove u1 -> v1)
-    G_tmp = rep["G"].copy()
-    for c in range(C):
-        col_v = G_tmp[c, :, v1].copy()
-        row_u = G_tmp[c, u1, :].copy()
-        G_tmp[c] += alphas1[c] * np.outer(col_v, row_u)
-
-    # Check second Sherman-Morrison pole (add u2 -> v2)
-    alphas2 = np.empty(C, dtype=np.float64)
-    dens2 = np.empty(C, dtype=np.float64)
-    for c in range(C):
-        dA2 = S_ctx[c, v2] * w_val
-        den2 = 1.0 - dA2 * G_tmp[c, u2, v2]
-        if den2 <= eps_det:
-            return False
-        alphas2[c] = dA2 / den2
-        dens2[c] = den2
-
-    # Apply step 2 to G_tmp
-    for c in range(C):
-        col_v = G_tmp[c, :, v2].copy()
-        row_u = G_tmp[c, u2, :].copy()
-        G_tmp[c] += alphas2[c] * np.outer(col_v, row_u)
-
-    # Compute exact new likelihood energy from G_tmp
     P = seen.shape[0]
-    wss_new = 0.0
-    A_new = np.empty((C, P), dtype=np.float64)
-    D_new = np.empty((C, P), dtype=np.float64)
-    for c in range(C):
-        for p in range(P):
-            k = seen[p]
-            gkk = G_tmp[c, k, k]
-            if abs(gkk) < 1e-10:
+    fast_cpp = use_cpp and use_cpn and CPP_AVAILABLE and ("G_tmp" in rep)
+
+    if fast_cpp:
+        G_tmp = rep["G_tmp"]
+        A_new = rep["A_tmp"]
+        D_new = rep["D_tmp"]
+        ok, E_lik_new, amp_factor = cpp_rank2_eval_lik(
+            u1, v1, u2, v2, w_val, S_ctx, rep["G"], rep["Yt_cpn"], T_cpn,
+            seen, dx_diag, F_static, eps_det, G_tmp, A_new, D_new,
+        )
+        if not ok:
+            return False
+    else:
+        # Check first Sherman-Morrison pole (remove u1 -> v1)
+        alphas1 = np.empty(C, dtype=np.float64)
+        dens1 = np.empty(C, dtype=np.float64)
+        for c in range(C):
+            dA1 = S_ctx[c, v1] * (-w_val)
+            den1 = 1.0 - dA1 * rep["G"][c, u1, v1]
+            if den1 <= eps_det:
                 return False
-            g_col = G_tmp[c, :, k]
-            if use_cpn:
-                ak = float(np.sum(T_cpn[c, p] * g_col * g_col))
-                dk = float(np.sum(rep["Yt_cpn"][c, p] * g_col))
-            else:
-                ak = float(np.sum(T_cpn[c, :, p] * g_col * g_col))
-                dk = float(np.sum(rep["Yt"][c, :, p] * g_col))
-            gam1 = dx_diag[c, p] / gkk
-            wss_new += gam1 * gam1 * ak + F_static[c, p] - 2.0 * gam1 * dk
-            A_new[c, p] = ak
-            D_new[c, p] = dk
-    E_lik_new = 0.5 * wss_new
+            alphas1[c] = dA1 / den1
+            dens1[c] = den1
+
+        # Compute intermediate G_tmp after step 1 (remove u1 -> v1)
+        G_tmp = rep["G"].copy()
+        for c in range(C):
+            col_v = G_tmp[c, :, v1].copy()
+            row_u = G_tmp[c, u1, :].copy()
+            G_tmp[c] += alphas1[c] * np.outer(col_v, row_u)
+
+        # Check second Sherman-Morrison pole (add u2 -> v2)
+        alphas2 = np.empty(C, dtype=np.float64)
+        dens2 = np.empty(C, dtype=np.float64)
+        for c in range(C):
+            dA2 = S_ctx[c, v2] * w_val
+            den2 = 1.0 - dA2 * G_tmp[c, u2, v2]
+            if den2 <= eps_det:
+                return False
+            alphas2[c] = dA2 / den2
+            dens2[c] = den2
+
+        # Apply step 2 to G_tmp
+        for c in range(C):
+            col_v = G_tmp[c, :, v2].copy()
+            row_u = G_tmp[c, u2, :].copy()
+            G_tmp[c] += alphas2[c] * np.outer(col_v, row_u)
+
+        # Compute exact new likelihood energy from G_tmp
+        wss_new = 0.0
+        A_new = np.empty((C, P), dtype=np.float64)
+        D_new = np.empty((C, P), dtype=np.float64)
+        for c in range(C):
+            for p in range(P):
+                k = seen[p]
+                gkk = G_tmp[c, k, k]
+                if abs(gkk) < 1e-10:
+                    return False
+                g_col = G_tmp[c, :, k]
+                if use_cpn:
+                    ak = float(np.sum(T_cpn[c, p] * g_col * g_col))
+                    dk = float(np.sum(rep["Yt_cpn"][c, p] * g_col))
+                else:
+                    ak = float(np.sum(T_cpn[c, :, p] * g_col * g_col))
+                    dk = float(np.sum(rep["Yt"][c, :, p] * g_col))
+                gam1 = dx_diag[c, p] / gkk
+                wss_new += gam1 * gam1 * ak + F_static[c, p] - 2.0 * gam1 * dk
+                A_new[c, p] = ak
+                D_new[c, p] = dk
+        E_lik_new = 0.5 * wss_new
+        amp_factor = max(1.0, float(np.max(1.0 / np.abs(dens1)))) * max(1.0, float(np.max(1.0 / np.abs(dens2))))
+
     d_lik = E_lik_new - rep["E_track"][0]
 
     # Exact external prior delta (zero_idx -> s_idx at (v2,u2), s_idx -> zero_idx at (v1,u1))
@@ -870,16 +898,22 @@ def _attempt_rank2_swap(
             return False
 
     # Commit accepted rank-2 swap
-    rep["G"] = G_tmp
-    rep["A"] = A_new
-    rep["D"] = D_new
-    for c in range(C):
-        for p in range(P):
-            k = seen[p]
-            if use_cpn:
-                rep["GtS_cpn"][c, p] = T_cpn[c, p] * G_tmp[c, :, k]
-            else:
-                rep["GtS"][c, :, p] = T_cpn[c, :, p] * G_tmp[c, :, k]
+    if fast_cpp:
+        cpp_rank2_commit(
+            G_tmp, A_new, D_new, T_cpn, seen,
+            rep["G"], rep["GtS_cpn"], rep["A"], rep["D"],
+        )
+    else:
+        rep["G"] = G_tmp
+        rep["A"] = A_new
+        rep["D"] = D_new
+        for c in range(C):
+            for p in range(P):
+                k = seen[p]
+                if use_cpn:
+                    rep["GtS_cpn"][c, p] = T_cpn[c, p] * G_tmp[c, :, k]
+                else:
+                    rep["GtS"][c, :, p] = T_cpn[c, :, p] * G_tmp[c, :, k]
     W[v1, u1] = 0.0
     W[v2, u2] = w_val
     rep["W_idx"][v1, u1] = zero_idx
@@ -888,7 +922,7 @@ def _attempt_rank2_swap(
     rep["E_track"][2] += d_sbm
     rep["E_track"][3] += d_ext
     rep["acc_since_sync"] += 2
-    rep["amp"] *= max(1.0, float(np.max(1.0 / np.abs(dens1)))) * max(1.0, float(np.max(1.0 / np.abs(dens2))))
+    rep["amp"] *= amp_factor
     return True
 
 
@@ -1358,17 +1392,29 @@ def run_pt_sherman_morrison(
     prior_unary=None,
     noise_scale_mode="empirical_bayes",
     noise_scale_fixed=1.0,
+    backend="auto",
     n_chains=2,
     seed=42,
 ):
     """
-    Run v3 Adaptive Non-Reversible Parallel Tempering (NRPT) with:
+    Run v4 Adaptive Non-Reversible Parallel Tempering (NRPT) with:
+      - Optional C++/Eigen3 zero-copy backend (`backend="auto"` -> `"cpp"` when built)
       - Cache-friendly (C, P, N) 3-GEMV Sherman-Morrison line sweeps
-      - Fused single-Numba-call Gibbs updates coupled to C++ NestedBlockState DC-SBM
+      - Fused Gibbs updates coupled to C++ NestedBlockState DC-SBM
       - Per-edge L2 magnitude prior (`lam_w_l2`) alongside quantized MDL
-      - Thermodynamic auto `beta_min` + Rao-Blackwellized NRPT ladder adaptation
-      - Exact rank-2 edge swaps, round-trip & communication-barrier diagnostics.
+      - Thermodynamic auto `beta_min` + Fisher-Rao NRPT ladder adaptation
+      - Interleaved DEO micro-swaps, exact rank-2 edge swaps, round-trip diagnostics.
     """
+    if backend == "auto":
+        use_cpp = CPP_AVAILABLE
+    elif backend == "cpp":
+        if not CPP_AVAILABLE:
+            raise RuntimeError("C++/Eigen3 backend requested (backend='cpp') but libpt_sm_ext.so is not available.")
+        use_cpp = True
+    elif backend == "numba":
+        use_cpp = False
+    else:
+        raise ValueError(f"Unknown backend='{backend}'; expected 'auto', 'cpp', or 'numba'.")
     S_ctx = np.ascontiguousarray(np.stack(S_list, axis=0), dtype=np.float64)
     Y_ctx = np.ascontiguousarray(np.stack(Y_list, axis=0), dtype=np.float64)
     T_raw = np.ascontiguousarray(np.stack(T_list, axis=0), dtype=np.float64)
@@ -1485,14 +1531,20 @@ def run_pt_sherman_morrison(
                     if tgt != src:
                         e_ext += p_unary[tgt, src, _sign_idx_from_val(Wp[tgt, src])]
 
-            replicas.append({
+            rep_dict = {
                 "W": Wp, "W_idx": W_idx, "counts": counts, "E": np.array([E], dtype=np.int64),
                 "T_cpn": T_cpn, "G": G_ctx, "GtS_cpn": GtS_cpn, "Yt_cpn": Yt_cpn,
                 "A": A_c, "D": D_c, "F": F_s,
+                "G_tmp": np.empty_like(G_ctx), "A_tmp": np.empty_like(A_c), "D_tmp": np.empty_like(D_c),
                 "g": g_sbm, "ns": ns, "bs0": bs0, "ea": ea,
                 "E_track": np.array([e_lik, e_mdl, e_topo, e_ext], dtype=np.float64),
                 "acc_since_sync": 0, "amp": 1.0,
-            })
+            }
+            if use_cpp and use_sbm:
+                rep_dict["cpp_ptrs"] = make_replica_cpp_ptrs(
+                    rep_dict, w_grid, grid_abs, grid_sidx, S_ctx, seen, dx_diag, p_unary, zero_idx
+                )
+            replicas.append(rep_dict)
 
         perm = np.arange(n_replicas, dtype=np.int64)
         chain_draws = []
@@ -1509,15 +1561,26 @@ def run_pt_sherman_morrison(
                     beta_r = float(betas[lvl])
 
                     if not use_sbm:
-                        n_acc, step_amp = _run_sub_sweep_no_sbm(
-                            rep["W"], rep["W_idx"], rep["counts"], rep["E"],
-                            w_grid, grid_abs, grid_sidx, zero_idx,
-                            S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"], rep["T_cpn"],
-                            seen, dx_diag, rep["A"], rep["D"], rep["F"],
-                            beta_r, lam_w, lam_edge, eps_prior, eps_det,
-                            sub_moves, edge_pairs, p_unary, rep["E_track"],
-                            int(rng.integers(0, 2**31 - 1)), lam_w_l2,
-                        )
+                        if use_cpp:
+                            n_acc, step_amp = cpp_sub_sweep_no_sbm(
+                                rep["W"], rep["W_idx"], rep["counts"], rep["E"],
+                                w_grid, grid_abs, grid_sidx, zero_idx,
+                                S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"], rep["T_cpn"],
+                                seen, dx_diag, rep["A"], rep["D"], rep["F"],
+                                beta_r, lam_w, lam_edge, eps_prior, eps_det,
+                                sub_moves, edge_pairs, p_unary, rep["E_track"],
+                                int(rng.integers(0, 2**31 - 1)), lam_w_l2,
+                            )
+                        else:
+                            n_acc, step_amp = _run_sub_sweep_no_sbm(
+                                rep["W"], rep["W_idx"], rep["counts"], rep["E"],
+                                w_grid, grid_abs, grid_sidx, zero_idx,
+                                S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"], rep["T_cpn"],
+                                seen, dx_diag, rep["A"], rep["D"], rep["F"],
+                                beta_r, lam_w, lam_edge, eps_prior, eps_det,
+                                sub_moves, edge_pairs, p_unary, rep["E_track"],
+                                int(rng.integers(0, 2**31 - 1)), lam_w_l2,
+                            )
                         rep["acc_since_sync"] += n_acc
                         rep["amp"] *= step_amp
                     else:
@@ -1525,36 +1588,67 @@ def run_pt_sherman_morrison(
                         ea = rep["ea"]
                         W_r = rep["W"]
                         W_idx_r = rep["W_idx"]
-                        for _ in range(sub_moves):
-                            pi = int(rng.integers(0, n_dir))
-                            u = int(edge_pairs[pi, 0])
-                            v = int(edge_pairs[pi, 1])
-                            old_i = int(W_idx_r[v, u])
-                            w_old = float(W_r[v, u])
-                            old_nz = (old_i != zero_idx)
-                            if old_nz:
-                                d_sbm_rem = float(bs0._state.modify_edge_dS(u, v, -1, ea))
-                                d_sbm_add = 0.0
-                            else:
-                                d_sbm_add = float(bs0._state.modify_edge_dS(u, v, 1, ea))
-                                d_sbm_rem = 0.0
-                            choice, step_amp = _gibbs_move_with_sbm_scalars(
-                                u, v, old_i, w_old, d_sbm_add, d_sbm_rem,
-                                W_r, W_idx_r, rep["counts"], rep["E"],
-                                w_grid, grid_abs, grid_sidx, zero_idx,
-                                S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"], rep["T_cpn"],
-                                seen, dx_diag, rep["A"], rep["D"], rep["F"],
-                                beta_r, lam_w, lam_edge, eps_prior, lam_w_l2,
-                                eps_det, p_unary, rep["E_track"], float(rng.random()),
-                            )
-                            if choice != old_i:
-                                new_nz = (choice != zero_idx)
-                                if (not old_nz) and new_nz:
-                                    bs0.modify_edge(u, v, 1)
-                                elif old_nz and (not new_nz):
-                                    bs0.modify_edge(u, v, -1)
-                                rep["acc_since_sync"] += 1
-                                rep["amp"] *= step_amp
+                        if use_cpp:
+                            ptrs_r = rep["cpp_ptrs"]
+                            modify_dS = bs0._state.modify_edge_dS
+                            modify_edge = bs0.modify_edge
+                            for _ in range(sub_moves):
+                                pi = int(rng.integers(0, n_dir))
+                                u = int(edge_pairs[pi, 0])
+                                v = int(edge_pairs[pi, 1])
+                                old_i = int(W_idx_r[v, u])
+                                w_old = float(W_r[v, u])
+                                old_nz = (old_i != zero_idx)
+                                if old_nz:
+                                    d_sbm_rem = float(modify_dS(u, v, -1, ea))
+                                    d_sbm_add = 0.0
+                                else:
+                                    d_sbm_add = float(modify_dS(u, v, 1, ea))
+                                    d_sbm_rem = 0.0
+                                choice, step_amp = cpp_gibbs_move_sbm_fast(
+                                    ptrs_r, u, v, old_i, w_old, d_sbm_add, d_sbm_rem,
+                                    beta_r, lam_w, lam_edge, eps_prior, lam_w_l2,
+                                    eps_det, float(rng.random()),
+                                )
+                                if choice != old_i:
+                                    new_nz = (choice != zero_idx)
+                                    if (not old_nz) and new_nz:
+                                        modify_edge(u, v, 1)
+                                    elif old_nz and (not new_nz):
+                                        modify_edge(u, v, -1)
+                                    rep["acc_since_sync"] += 1
+                                    rep["amp"] *= step_amp
+                        else:
+                            for _ in range(sub_moves):
+                                pi = int(rng.integers(0, n_dir))
+                                u = int(edge_pairs[pi, 0])
+                                v = int(edge_pairs[pi, 1])
+                                old_i = int(W_idx_r[v, u])
+                                w_old = float(W_r[v, u])
+                                old_nz = (old_i != zero_idx)
+                                if old_nz:
+                                    d_sbm_rem = float(bs0._state.modify_edge_dS(u, v, -1, ea))
+                                    d_sbm_add = 0.0
+                                else:
+                                    d_sbm_add = float(bs0._state.modify_edge_dS(u, v, 1, ea))
+                                    d_sbm_rem = 0.0
+                                choice, step_amp = _gibbs_move_with_sbm_scalars(
+                                    u, v, old_i, w_old, d_sbm_add, d_sbm_rem,
+                                    W_r, W_idx_r, rep["counts"], rep["E"],
+                                    w_grid, grid_abs, grid_sidx, zero_idx,
+                                    S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"], rep["T_cpn"],
+                                    seen, dx_diag, rep["A"], rep["D"], rep["F"],
+                                    beta_r, lam_w, lam_edge, eps_prior, lam_w_l2,
+                                    eps_det, p_unary, rep["E_track"], float(rng.random()),
+                                )
+                                if choice != old_i:
+                                    new_nz = (choice != zero_idx)
+                                    if (not old_nz) and new_nz:
+                                        bs0.modify_edge(u, v, 1)
+                                    elif old_nz and (not new_nz):
+                                        bs0.modify_edge(u, v, -1)
+                                    rep["acc_since_sync"] += 1
+                                    rep["amp"] *= step_amp
 
                         if is_last and (sw + 1) % sbm_interval == 0:
                             rep["ns"]._clear_egroups()
@@ -1569,24 +1663,42 @@ def run_pt_sherman_morrison(
                                 if _attempt_rank2_swap(
                                     rep, w_grid, zero_idx, S_ctx, rep["T_cpn"], seen, dx_diag,
                                     rep["F"], p_unary, beta_r, use_sbm, n_dir, eps_det, rng,
+                                    use_cpp=use_cpp,
                                 ):
                                     total_r2_acc += 1
 
                         # Drift-free Freivalds check & exact LU resync (also refreshes E_lik)
                         if rep["acc_since_sync"] >= 50 or rep["amp"] > 1e4:
-                            did_sync, _ = _freivalds_check_and_resync_cpn(
-                                rep["W"], S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"],
-                                rep["T_cpn"], seen, rep["A"], rep["D"], rng,
-                            )
+                            if use_cpp:
+                                did_sync, _ = cpp_freivalds_check_and_resync(
+                                    rep["W"], S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"],
+                                    rep["T_cpn"], seen, rep["A"], rep["D"], rng,
+                                )
+                            else:
+                                did_sync, _ = _freivalds_check_and_resync_cpn(
+                                    rep["W"], S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"],
+                                    rep["T_cpn"], seen, rep["A"], rep["D"], rng,
+                                )
                             if did_sync or rep["acc_since_sync"] >= 250 or rep["amp"] > 1e4:
                                 if not did_sync:
-                                    _exact_resync_caches_cpn(
-                                        rep["W"], S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"],
-                                        rep["T_cpn"], seen, rep["A"], rep["D"],
+                                    if use_cpp:
+                                        cpp_exact_resync_cpn(
+                                            rep["W"], S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"],
+                                            rep["T_cpn"], seen, rep["A"], rep["D"],
+                                        )
+                                    else:
+                                        _exact_resync_caches_cpn(
+                                            rep["W"], S_ctx, rep["G"], rep["GtS_cpn"], rep["Yt_cpn"],
+                                            rep["T_cpn"], seen, rep["A"], rep["D"],
+                                        )
+                                if use_cpp:
+                                    rep["E_track"][0] = cpp_eval_cached_lik(
+                                        rep["G"], rep["A"], rep["D"], rep["F"], seen, dx_diag
                                     )
-                                rep["E_track"][0] = float(_eval_cached_lik_numba(
-                                    rep["G"], rep["A"], rep["D"], rep["F"], seen, dx_diag
-                                ))
+                                else:
+                                    rep["E_track"][0] = float(_eval_cached_lik_numba(
+                                        rep["G"], rep["A"], rep["D"], rep["F"], seen, dx_diag
+                                    ))
                                 total_resyncs += 1
                                 rep["acc_since_sync"] = 0
                                 rep["amp"] = 1.0
@@ -1666,6 +1778,7 @@ def run_pt_sherman_morrison(
         "W_mean": W_mean,
         "noise_scale": float(noise_scale),
         "beta_min": float(beta_min_eff),
+        "backend": "cpp" if use_cpp else "numba",
         "betas": final_betas.tolist() if final_betas is not None else [1.0],
         "diagnostics": {
             "energy": ene_diag,
