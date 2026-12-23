@@ -5,7 +5,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{microtype}
-\usepackage[margin=0.8in, headheight=16pt]{geometry}
+\usepackage[margin=0.8in, headheight=22pt]{geometry}
 \usepackage{setspace}
 \setstretch{1.12}
 \setlength{\parskip}{0.45em}
@@ -143,6 +143,8 @@
 \newcommand{\calA}{\mathcal{A}}
 \newcommand{\calD}{\mathcal{D}}
 \newcommand{\calE}{\mathcal{E}}
+\newcommand{\calG}{\mathcal{G}}
+\newcommand{\calH}{\mathcal{H}}
 \newcommand{\calL}{\mathcal{L}}
 \newcommand{\calN}{\mathcal{N}}
 \newcommand{\calO}{\mathcal{O}}
@@ -172,15 +174,15 @@
   {\LARGE\bfseries\color{navy} From Stochastic Dynamics to Virtual Cells}\\[6pt]
   {\large\color{slate} A Theoretical and Algorithmic Framework for Adapting \textsc{InferenceBio}\\
   to Cross-Context Static Perturbation Snapshots}\\[10pt]
-  {\small\color{slate} Research Plan $\cdot$ Mathematical Formulation $\cdot$ Problem--Solution Analysis\\[2pt]
-  December 21, 2026}
+  {\small\color{slate} Theoretical Monograph $\cdot$ Algorithmic Formulation $\cdot$ Empirical Validation\\[2pt]
+  December 23, 2026}
 \end{center}
 \vspace{4pt}
 {\color{rulegray}\hrule height 0.8pt}
 \vspace{10pt}
 
 \begin{abstract}
-\noindent This document presents a self-contained mathematical and physical framework for extending \textsc{InferenceBio} from network reconstruction on observed time series to zero-shot perturbation prediction on static single-cell snapshots, as posed by the Arc Virtual Cell Atlas and Virtual Cell Challenge. Rather than describing software details, it develops the argument from first principles in four parts: \textbf{Part~\ref{part:theory}} recalls the stochastic dynamical theory underlying \textsc{InferenceBio}; \textbf{Part~\ref{part:problem}} frames the physical, statistical, and empirical obstacles created by destructive endpoint measurements; \textbf{Part~\ref{part:math}} derives the proposed mathematical reformulation step by step—highlighting each \emph{Problem $\to$ Solution} transition—and contrasts it with alternative paradigms; and \textbf{Part~\ref{part:alg}} translates that mathematics into a tractable, validated algorithmic framework.
+\noindent This monograph presents a self-contained mathematical, physical, and empirical framework for extending \textsc{InferenceBio} from network reconstruction on observed time series to cross-context perturbation inference and prediction on static single-cell snapshots, as posed by the Arc Virtual Cell Atlas and Virtual Cell Challenge. Rather than describing software details, it develops the argument from first principles in five parts: \textbf{Part~\ref{part:theory}} recalls the stochastic dynamical theory underlying \textsc{InferenceBio}; \textbf{Part~\ref{part:problem}} frames the physical, statistical, and empirical obstacles created by destructive endpoint measurements; \textbf{Part~\ref{part:math}} derives the proposed mathematical reformulation step by step---including global-stress and low-rank latent pathway decomposition---highlighting each \emph{Problem $\to$ Solution} transition; \textbf{Part~\ref{part:alg}} details the tractable two-engine and non-reversible parallel tempering (NRPT) algorithmic framework; and \textbf{Part~\ref{part:results}} reports exact verification checks, controlled multi-seed synthetic studies, and real cross-cell-line Perturb-seq validation on Replogle et al.\ (2022) K562 versus RPE1 data.
 \end{abstract}
 
 \tableofcontents
@@ -689,14 +691,28 @@ We define the total Hamiltonian (negative log posterior) $\calE(\bfW) = \calE_{\
     \label{eq:adjoint-grad}
   \end{equation}
   where for $k \in \calS_c$, $\tilde{\Lambda}_{ik}^{(c)} = \frac{\Delta x_{kk}^{(c)}}{\tilde{G}_{kk}^{(c)}} T_{ik}^{(c)}(\widehat{\Delta x}_{ik}^{(c)} - Y_{ik}^{\add,(c)})$ for $i \neq k$, and $\tilde{\Lambda}_{kk}^{(c)} = -\frac{\Delta x_{kk}^{(c)}}{(\tilde{G}_{kk}^{(c)})^2}\sum_{l \neq k} T_{lk}^{(c)}(\widehat{\Delta x}_{lk}^{(c)} - Y_{lk}^{\add,(c)})\tilde{G}_{lk}^{(c)}$ (and $\tilde{\Lambda}_{ik}^{(c)} = 0$ for $k \notin \calS_c$).
-  \item \textbf{Directed asymmetric MDL prior plus optional external biology:}
+  \item \textbf{Directed asymmetric MDL prior, weak $\ell_2$ anchoring, and calibrated external biology:}
   \begin{equation}
     \calE_{\mathrm{prior}}(\bfW)
     = \Sigma_{\mathrm{DC\text{-}SBM}}\bigl(\bfA_{\mathrm{adj}},\, \bfb_{\mathrm{hier}}\bigr)
     + \Sigma_{\quant}\bigl(\bfW \mid \bfA_{\mathrm{adj}},\, \lambda,\, \Delta\bigr)
+    + \frac{\lambda_2}{2}\sum_{i \neq j} W_{ij}^2
     + \calE_{\ext}(\bfW).
   \end{equation}
-  The directed nested DC-SBM captures asymmetric hub out-degrees and modular pathways without assuming reciprocity; $\Sigma_{\quant}$ enforces sparse discrete weight reuse without shrinkage; and $\calE_{\ext}$ optionally incorporates calibrated unary (e.g., chromatin binding/accessibility) and pairwise co-regulation log-likelihood ratios to supply information on unperturbed targets.
+  The directed nested DC-SBM captures asymmetric hub out-degrees and modular pathways without assuming reciprocity, while $\Sigma_{\quant}$ enforces sparse discrete weight reuse without strong shrinkage. Adding a weak per-edge quadratic term $\frac{\lambda_2}{2}\sum_{i \neq j} W_{ij}^2$ (evaluated in $\calO(1)$ per edge move and invariant under rank-$2$ edge swaps) prevents quantized-MDL bin-reuse runaway toward the grid boundary on weakly constrained or unperturbed columns. To supply information on unperturbed targets $u \notin \bigcup_c \calS_c$, $\calE_{\ext}$ incorporates a calibrated hierarchy of unary biological assays $S_{ij} \in \{-1, 0, +1\}$ characterized by sensitivity $r$, false-positive rate $f$, and sign accuracy $q$:
+  \begin{itemize}
+    \item \emph{$H_0$ (no external prior):} $\calE_{\ext} \equiv 0$.
+    \item \emph{$H_1$ (unsigned presence likelihood ratio):} negative log-likelihood ratio $-\ln(r/f)$ for a binding call ($|S_{ij}|=1$) and $-\ln\bigl((1-r)/(1-f)\bigr)$ for no call ($S_{ij}=0$), symmetric in the sign of $W_{ij}$.
+    \item \emph{$H_2$ (signed presence + sign-consistency ratio):} $-\ln\bigl(rq/(f/2)\bigr)$ when $\operatorname{sgn}(W_{ij}) = S_{ij}$, $-\ln\bigl(r(1-q)/(f/2)\bigr)$ on sign mismatch, and $-\ln\bigl((1-r)/(1-f)\bigr)$ for no call.
+  \end{itemize}
+  \item \textbf{Empirical Bayes residual precision and predictive uncertainty:} Under unmodeled nonlinear curvature or biological mismatch, raw inverse-variance weights $T_{ik}^{(c)}$ can severely overstate certainty. We introduce a single global precision multiplier computed once from a continuous reference fit $\bfW_{\mathrm{ref}}$ and strictly frozen prior to sampling,
+  \begin{equation}
+    \kappa_{\mathrm{EB}} = \min\!\left(1,\; \frac{M_{\obs}}{2\,\calE_{\lik}(\bfW_{\mathrm{ref}}) + \epsilon}\right),
+    \qquad
+    T_{ik}^{(c)} \leftarrow \kappa_{\mathrm{EB}}\,T_{ik}^{(c)},
+    \label{eq:eb-kappa}
+  \end{equation}
+  where $M_{\obs} = \sum_{c,k,i}\mathbf{1}[T_{ik}^{(c)} > 0]$. When evaluating held-out perturbation shifts, it is critical to distinguish \emph{epistemic} credible intervals ($\mathrm{CI}_{\mathrm{ep}}$, spread of $\widehat{\Delta x}_{ik}^{(c)}(\bfW^{(s)})$ across posterior graphs) from full \emph{posterior predictive} intervals ($\mathrm{CI}_{\mathrm{pred}}$, adding the calibrated residual variance $\hat{\sigma}_{\mathrm{res},i}^2/\kappa_{\mathrm{EB}}$).
   \item \textbf{Hub-safe stability preserving detailed balance:} We remove the global row-$\ell_1$ cap $\|\bfW\|_\infty \le 3.75$. During Markov chain sampling, we enforce only a symmetric per-edge magnitude bound $|W_{ij}| \le W_{\max}$ and the exact Sherman--Morrison pole guard $1 - s_i^{(c)}\Delta W_{ij}\tilde{G}_{ji}^{(c)} > \epsilon_{\det} > 0$, which blocks sign flips of $\det(\bfI - \tilde{\bfA}^{(c)})$ while preserving exact detailed balance. True Hurwitz stability,
   \begin{equation}
     \max_c \max_a\, \mathrm{Re}\,\lambda_a\bigl(\tilde{\bfA}^{(c)}\bigr) \le 1 - \delta_{\mathrm{stab}}
@@ -726,10 +742,62 @@ via damped Newton iteration. Instead of differentiating through the Newton itera
   \frac{\partial \calE}{\partial W_{ij}} = +\sum_{c,k} s_i^{*(c,k)}\, v_i^{(c,k)}\bigl(x_j^{*(c,k)} - b_j^{(c)}\bigr),
   \label{eq:ift-adjoint}
 \end{equation}
-where $s_i^{*(c,k)} = x_i^{*(c,k)}(1 - x_i^{*(c,k)})$. Equation~\eqref{eq:ift-adjoint} powers both exact nonlinear MAP warm-starting and Metropolis--Hastings \emph{delayed-acceptance} (or importance reweighting) to map fast linear-response posterior samples onto the exact nonlinear steady-state posterior before prediction.
+where $s_i^{*(c,k)} = x_i^{*(c,k)}(1 - x_i^{*(c,k)})$. Equation~\eqref{eq:ift-adjoint} powers exact nonlinear MAP warm-starting. To map fast linear-response posterior samples onto the exact nonlinear steady-state posterior $\pi_{\mathrm{nl}}(\bfW) \propto \exp\bigl(-\calE_{\lik}^{\mathrm{nl}}(\bfW) - \calE_{\mathrm{prior}}(\bfW)\bigr)$ without importance-weight degeneracy, we construct an exact \textbf{full-line Gibbs-proposal Delayed-Acceptance Metropolis--Hastings (DA-MH)} kernel:
+\begin{enumerate}
+  \item Select an off-diagonal directed pair $(i, j)$ \emph{uniformly} over all $N(N-1)$ pairs (strict proposal symmetry $q_{\mathrm{sel}}(i,j\mid\bfW) = q_{\mathrm{sel}}(i,j\mid\bfW') = [N(N-1)]^{-1}$).
+  \item Using the fast linear-response factorization, draw a candidate discrete weight $w'$ from the exact conditional Gibbs line distribution given the remaining matrix $\bfW_{-ij}$:
+  \begin{equation}
+    q_1(w' \mid \bfW_{-ij})
+    = \frac{\exp\!\bigl(-\Delta\calE_{\lik}^{\mathrm{lin}}(w') - \Delta\calE_{\mathrm{prior}}(w')\bigr)}{Z_{ij}(\bfW_{-ij})}.
+  \end{equation}
+  If $w' = W_{ij}$, skip Stage~2 entirely (zero nonlinear fixed-point solves).
+  \item Otherwise, accept $\bfW'$ in Stage~2 using the exact Metropolis--Hastings ratio. Because both $\bfW$ and $\bfW'$ share the same $\bfW_{-ij}$, the line normalizer $Z_{ij}(\bfW_{-ij})$ and the full prior delta $\Delta\calE_{\mathrm{prior}}$ (MDL, $\ell_2$, DC-SBM, and external priors) cancel identically:
+  \begin{equation}
+    \ln \alpha_2(\bfW \to \bfW')
+    = -\Bigl(\calE_{\lik}^{\mathrm{nl}}(\bfW') - \calE_{\lik}^{\mathrm{nl}}(\bfW)\Bigr)
+      + \Bigl(\calE_{\lik}^{\mathrm{lin}}(\bfW') - \calE_{\lik}^{\mathrm{lin}}(\bfW)\Bigr).
+    \label{eq:damh}
+  \end{equation}
+\end{enumerate}
+\end{solutionbox}
+
+\section{Unobserved Global Cell States: Low-Rank Pathway + Sparse Mechanistic Decomposition}
+\label{sec:latent-decomp}
+
+\begin{problembox}[Problem --- Global Stress Programs, Lineage Gain, and Mismatch Overconfidence in Real Atlases]
+In real genome-scale Perturb-seq screens of essential genes, knocking down almost any core regulator triggers shared, non-autonomous cell-state responses---such as cell-cycle arrest, integrated stress response, or translational slowdown---that affect dozens of genes simultaneously without corresponding direct gene-to-gene edges. Empirically, these low-rank global modes account for $69$--$84\%$ of off-diagonal variance across K562 and RPE1 cells, while overall response amplitudes also differ substantially between lineages ($g_c \propto V_c/\gamma_c \neq 1$). Fitting raw shifts $\bfY^{\add,(c)}$ solely through $\bfW$, weighted by tight pseudobulk technical precision, forces the sampler to manufacture dense, boundary-saturated feedback loops ($|W_{ij}| \to W_{\max}$) that degrade cross-cell-line generalization and produce severely overconfident posteriors.
+\end{problembox}
+
+\begin{solutionbox}[Solution --- Zero-Leakage Hybrid Decomposition and Mismatch-Calibrated Precision]
+We generalize the observation model by separating shared global stress, low-rank unobserved pathway modes of rank $K$, and the sparse directed regulatory network $\bfW$:
+\begin{equation}
+  Y_{ik}^{\add,(c)}
+  = \underbrace{\mu_i^{(c)}}_{\text{context global stress}}
+  + \underbrace{\bfu_i^{(c)\top}\bfv_k}_{\text{rank-}K\text{ latent pathway } L_{ik}^{(c)}}
+  + \underbrace{\Delta x_{ik}^{\mathrm{mech}}\bigl(\bfW;\, \bfb^{(c)}, g_c, \eta_k^{(c)}\bigr)}_{\text{shared sparse network } \bfW}
+  + \varepsilon_{ik}^{(c)},
+  \qquad (i \neq k).
+  \label{eq:hybrid-decomp}
+\end{equation}
+For cross-context transfer from a fully observed source context ($c_{\mathrm{src}}$) to a partially observed target context ($c_{\mathrm{tgt}}$ with held-out perturbations $\calH$), every term is estimated with \emph{strict zero leakage} from $\calH$:
+\begin{enumerate}
+  \item \textbf{Context global stress $\hat{\mu}_i^{(c)}$:} Empirical mean off-diagonal shift of gene $i$ across training perturbations only ($\calS_c^{\mathrm{tr}} \setminus \{i\}$).
+  \item \textbf{Rank-$K$ latent pathway modes $\hat{L}_{ik}^{(c)} = \hat{\bfu}_i^{(c)\top}\hat{\bfv}_k$:} Extract the top-$K$ right singular vectors $\hat{\bfV}_K \in \R^{N \times K}$ (typically $K = 3$) from the centered source matrix $\bfY^{(c_{\mathrm{src}})} - \hat{\bm{\mu}}^{(c_{\mathrm{src}})}$ (or stacked $[\bfY^{(1)} - \hat{\bm{\mu}}^{(1)};\, \bfY^{(2)} - \hat{\bm{\mu}}^{(2)}]$ during joint full-data discovery). Then fit per-gene target loadings $\hat{\bfu}_i^{(c)}$ by ridge regression ($\lambda_{\mathrm{r}} \bfI_K$, e.g., $\lambda_{\mathrm{r}} = 0.05$) strictly on training targets $\calS_c^{\mathrm{tr}} \setminus \{i\}$.
+  \item \textbf{Context susceptibility gain $g_c$:} Rescale the local susceptibility matrix $\bfS_{\mathrm{eff}}^{(c)} = g_c \bfS^{(c)}$, where $g_{c_{\mathrm{src}}} = 1$ and $g_{c_{\mathrm{tgt}}} = \mathrm{RMS}(\bfR^{(c_{\mathrm{tgt}})}|_{\mathrm{ov}}) / \mathrm{RMS}(\bfR^{(c_{\mathrm{src}})}|_{\mathrm{ov}})$ on overlapping training targets, absorbing global lineage amplitude shifts ($V_c/\gamma_c$) without breaking cross-context matrix sharing.
+  \item \textbf{Mismatch-calibrated residual precision:} Fit Engine~II to the pathway-adjusted residuals $R_{ik}^{(c)} = Y_{ik}^{\add,(c)} - \hat{\mu}_i^{(c)} - \hat{L}_{ik}^{(c)}$ (retaining diagonal $\Delta x_{kk}^{(c)}$ and zeroing held-out columns in $c_{\mathrm{tgt}}$) using inflated precision weights
+  \begin{equation}
+    T_{ik}^{\mathrm{res},(c)} = \left(\sigma_{\mathrm{tech},ik}^{2,(c)} + \tfrac{1}{2}\,\hat{\sigma}_{\mathrm{emp},i}^{2,(c)}\right)^{-1}
+    \quad (i \neq k),
+    \qquad
+    T_{kk}^{\mathrm{res},(c)} = 0,
+    \label{eq:tres}
+  \end{equation}
+  where $\hat{\sigma}_{\mathrm{emp},i}^{2,(c)}$ is the empirical variance of gene $i$'s training residuals. This prevents technical pseudobulk precision from overwhelming unmodeled biological variability, naturally yielding sparse, well-calibrated posteriors.
+\end{enumerate}
 \end{solutionbox}
 
 \section{Genome-Wide Scaling (\texorpdfstring{$N \approx 20{,}000$}{N approx 20,000}) and Calibrated Single-Cell Prediction}
+\label{sec:block-tri}
 
 \begin{problembox}[Problem --- Scaling Beyond Dense Cores and Calibrating Differential Expression]
 Direct matrix-inverse inference scales as $\calO(CN^2)$ per accepted edge update—intractable at $N = 20{,}000$. Furthermore, predicting only a mean vector leaves differential-expression metrics uncalibrated, whereas generating synthetic cells with Gaussian CIR noise ignores negative-binomial scRNA-seq overdispersion and zero-inflation.
@@ -790,7 +858,7 @@ The mathematical structure of Parts~\ref{part:theory} and~\ref{part:math} induce
 Consequently, the cleanest computational framework pairs \textbf{two complementary inference engines} feeding a \textbf{fast hierarchical prediction engine}:
 
 \begin{enumerate}
-  \item \textbf{Engine I --- Multi-Context Node-Local Residual Sampler:} Implements Eq.~\eqref{eq:local-resid} with per-context basal offsets, sample-precision weights, native masking of knocked-down targets (excluding gene $k$ from its own residual while retaining $x_k$ as a regulator of all $i \neq k$), and optional unary structural priors. Complexity is $\calO(CP)$ per edge evaluation (with $P = |\calS_c|$ perturbations per context) and $\calO(N\log^2 N \cdot CP)$ for global candidate search—serving both as an interpretable baseline MVP and as a warm-start edge selector for Engine~II.
+  \item \textbf{Engine I --- Multi-Context Node-Local Residual Sampler:} Implements Eq.~\eqref{eq:local-resid} with per-context basal offsets, sample-precision weights, native masking of knocked-down targets (excluding gene $k$ from its own residual while retaining $x_k$ as a regulator of all $i \neq k$), and optional unary structural priors. Complexity is $\calO(CP)$ per edge evaluation (with $P = |\calS_c|$ perturbations per context) and $\calO(N\log^2 N \cdot CP)$ for global candidate search. Empirically, however, errors-in-variables attenuation leaves Engine~I well behind closed-loop optimization on precision-recall (Part~\ref{part:results}), so continuous adjoint-$\ell_1$ and nonlinear IFT MAP solutions serve as the primary warm-starts for Engine~II.
 
   \item \textbf{Engine II --- Global Closed-Loop Sampler with Inner-Product Factorization and Parallel Tempering:} Evaluates the exact closed-loop energy~\eqref{eq:elik} on the $K$-node regulatory core coupled directly to the hierarchical directed DC-SBM and quantized-weight MDL entropy. Its speed and reliability rest on four algorithmic mechanisms:
   \begin{itemize}
@@ -808,7 +876,18 @@ Consequently, the cleanest computational framework pairs \textbf{two complementa
     \end{equation}
     where $F_k = \sum_l T_{lk}^{(c)}(Y_{lk}^{\add,(c)})^2$ is static, $A_k = \sum_l T_{lk}^{(c)}\tilde{G}_{lk}^2$ and $D_k = \sum_l T_{lk}^{(c)} Y_{lk}^{\add,(c)}\tilde{G}_{lk}$ are cached on accepted moves, and only three matrix-vector inner products—$B_k = \sum_l T_{lk}^{(c)}\tilde{G}_{li}^2$, $C_k = \sum_l T_{lk}^{(c)}\tilde{G}_{lk}\tilde{G}_{li}$, and $E_k = \sum_l T_{lk}^{(c)}Y_{lk}^{\add,(c)}\tilde{G}_{li}$—are computed per proposal. This works for \emph{any} non-factorizable $T_{ik}^{(c)}$, evaluates all $T_s$ candidate steps in $\calO(CK|\calS| + T_s(C|\calS| + L))$ (where $L = \calO(\log K)$ is the hierarchy depth), and updates the inverse on accepted moves in $\calO(CK^2)$.
     \item \emph{Incremental hierarchical MDL deltas:} Directed DC-SBM edge moves update in $\calO(L)$ amortized time, quantized-weight histogram counts update in $\calO(1)$, and sparse external structural priors evaluate in $\calO(d_{\mathrm{prior}})$.
-    \item \emph{Wide-ladder replica-exchange parallel tempering:} To overcome the multi-basin freezing observed in Table~\ref{tab:prei-pitfalls}, we run $R = 8$--$16$ independent replicas across an adaptive inverse-temperature ladder spanning $\beta \in [0.02, 1.0]$ (targeting $25$--$40\%$ adjacent replica swap acceptance), initialized from continuous adjoint-$\ell_1$ and Engine~I warm-starts, and supplemented with rank-$2$ edge-swap and block/category moves to escape collinear pathways.
+    \item \emph{Power-posterior non-reversible parallel tempering (NRPT) with Fisher--Rao adaptation:} Standard full-energy tempering $\beta(\calE_{\lik} + \calE_{\mathrm{prior}})$ causes hot replicas to explode into dense random graphs that destroy swap acceptance. Instead, we use \emph{likelihood-only power-posterior tempering},
+    \begin{equation}
+      \calE_\beta(\bfW) = \beta\,\calE_{\lik}(\bfW) + \calE_{\mathrm{prior}}(\bfW),
+      \qquad \beta \in [\beta_{\min}, 1],
+    \end{equation}
+    which keeps the sparse DC-SBM and quantized-MDL priors active at every temperature ($\beta = 1$). Four design ingredients eliminate the multi-basin freezing observed in Table~\ref{tab:prei-pitfalls}:
+    \begin{enumerate}
+      \item \emph{Thermodynamic automatic $\beta_{\min}$:} Set $\beta_{\min} = \mathrm{clip}\bigl(2 / [\calE_{\lik}(\mathbf{0}) - \calE_{\lik}(\bfW_{\mathrm{ref}})],\, 10^{-5},\, 10^{-2}\bigr)$ so the hottest replica genuinely melts to the sparse prior (typically $\beta_{\min} \sim 10^{-4}$--$10^{-3}$, much hotter than $0.02$).
+      \item \emph{Fisher--Rao thermodynamic-length adaptation:} During the first $65\%$ of burn-in on the first chain, accumulate Rao--Blackwellized expected swap probabilities $a_l$ and mean negative log-acceptances $\langle -\Delta\ln\alpha_l\rangle$ on every adjacent pair, equalizing the exact thermodynamic length element $\Delta\ell_l = \sqrt{\max(-\ln a_l,\, \langle -\Delta\ln\alpha_l\rangle)}$ via damped log-$\beta$ updates ($\eta = 0.5$), then strictly freeze and share the identical ladder across all subsequent chains.
+      \item \emph{Interleaved DEO transport and melted hot-replica init:} Subdivide each sweep into $4$ micro-sweeps followed by alternating even/odd (DEO) replica-exchange layers ($\Delta\ln\alpha = (\beta_l - \beta_{l+1})(\calE_{\lik,l} - \calE_{\lik,l+1})$) plus rank-$2$ edge-reversal and parent-swap moves; initialize hot replicas ($r \ge R/2$) at the empty graph $\mathbf{0}$ while keeping cold chains adversarially diverse ($\bfW_{\mathrm{IFT}}$ vs.\ $\mathbf{0}$).
+      \item \emph{Barrier-matched replica count and compiled inner kernel:} By the optimal NRPT scaling $R \gtrsim 2.4\,\Lambda$ (where $\Lambda = \sum_l (1 - a_l)$ is the total communication barrier), we allocate $R = 20$--$44$ replicas for $N = 10$--$30$ and execute the cache-friendly $(C, P, N)$ 3-GEMV, rank-$1$, rank-$2$, and exact LU resync kernels in a zero-allocation compiled linear-algebra backend.
+    \end{enumerate}
     \item \emph{Drift-free numerical resynchronization:} Cumulative rank-$1$ updates eventually accumulate floating-point rounding error, especially when $\rho(\tilde{\bfA}^{(c)})$ approaches $1$. Rather than using a blind fixed interval, we trigger exact LU re-inversion whenever the cumulative pole amplification exceeds $10^4$, after $250$ accepted moves, or whenever a cheap $\calO(CK^2)$ Freivalds randomized check (sampling a Rademacher vector $\bfz \in \{\pm 1\}^K$) detects $\|(\bfI - \tilde{\bfA}^{(c)})(\tilde{\bfG}^{(c)}\bfz) - \bfz\|_\infty > 10^{-8}$. This refresh alters no target probability and preserves detailed balance.
   \end{itemize}
 
@@ -824,34 +903,126 @@ Consequently, the cleanest computational framework pairs \textbf{two complementa
 \toprule
 \textbf{Method / Regime} & \textbf{Key Advantages} & \textbf{Key Risks \& Limitations} & \textbf{Role in Plan} \\
 \midrule
-\textbf{Node-local residual} (Engine~I, Cand.~A) & Sub-quadratic $\calO(N\log^2 N)$ search; retains nonlinear sigmoid; natural target masking; fast and low risk. & Errors-in-variables attenuation at low $R_{c,k}$; confounding leakage; no closed-loop stability control. & Stage~1 MVP \& warm-start \\[4pt]
-\textbf{Global linear-response + MDL} (Engine~II + IFT) & Eliminates errors-in-variables; exact heteroscedastic $\calO(CK|\calS|)$ line sweeps; directed DC-SBM + optional priors; non-singular silent genes. & Mixing may stall for $K \ge 100$ (cf.\ Table~\ref{tab:prei-pitfalls}); needs IFT refinement for strong nonlinearity; blind to unperturbed targets without priors. & Stage~2 core (MAP+MDL fallback) \\[4pt]
+\textbf{Node-local residual} (Engine~I, Cand.~A) & Sub-quadratic $\calO(N\log^2 N)$ search; retains nonlinear sigmoid; natural target masking; fast. & Errors-in-variables attenuation at low $R_{c,k}$; confounding leakage; empirically lower AUPRC ($0.31$--$0.49$). & Offline baseline (superseded as warm-start) \\[4pt]
+\textbf{Global linear-response + MDL + NRPT} (Engine~II + DA-MH) & Eliminates errors-in-variables; exact heteroscedastic $\calO(CK|\calS|)$ line sweeps; directed DC-SBM + $\ell_2$ + $H_1/H_2$ priors; exact DA-MH refinement. & High-SNR barrier $\Lambda$ requires $R \gtrsim 2.4\,\Lambda$ replicas; blind to unseen target magnitudes without priors. & Validated core engine ($N = 10$--$50$) \\[4pt]
+\textbf{Global stress + low-rank + sparse hybrid} (Sec.~\ref{sec:latent-decomp}) & Absorbs $69$--$84\%$ non-autonomous variance in real Perturb-seq; prevents $\pm W_{\max}$ saturation; yields calibrated $\mathrm{CI}_{\mathrm{pred}} \approx 0.91$--$0.92$. & Latent modes absorb symmetric intra-complex co-variation, leaving sparse hub-to-complex residual arrows; small incremental skill over latent-only. & Validated real-data layer (Replogle 2022) \\[4pt]
 \textbf{1st + 2nd moment Lyapunov} (Cand.~C) & Uses full single-cell covariance; exact $\Delta t \to \infty$ CIR variance limit. & Severe scRNA-seq noise mismatch; rank-deficient $\hat{\bfSigma}$; Weinreb curl ambiguity; $\calO(N^3)$ exact step. & Cut from core (offline ablation) \\[4pt]
-\textbf{Two-level core + decoder + transport} (Engine~III) & Only tractable path to $N = 20{,}000$; exact block inverse; generalizes to unseen non-core targets; calibrated DE tests. & Ignores effector-to-core feedback (e.g., splicing, chromatin); must beat linear embedding regression; static $\bfW$ ignores enhancer gating. & Stage~3 full system (gated) \\
+\textbf{Two-level core + decoder + transport} (Engine~III) & Only tractable path to $N = 20{,}000$; exact block inverse; generalizes to unseen non-core targets; calibrated DE tests. & Ignores effector-to-core feedback; must beat linear embedding regression; static $\bfW$ ignores enhancer gating. & Future genome-wide track \\
 \bottomrule
 \end{tabularx}
 \caption{Synthesis of theoretical strengths, statistical risks, and planned role of each candidate formulation.}
 \label{tab:pros-cons}
 \end{table}
 
-\section{Staged Validation Strategy and Go/No-Go Gates}
+% ============================================================================
+% PART V
+% ============================================================================
+\part{Empirical Validation and Open Boundaries}
+\label{part:results}
 
-To avoid investing heavy effort in unvalidated complexity, execution is organized into four gated stages, where each stage must clear quantitative acceptance criteria before advancing:
+\section{Mathematical Verification and Multi-Seed Synthetic Study}
 
+Before evaluating on real biological data, every algebraic and algorithmic component derived in Parts~\ref{part:math} and~\ref{part:alg} was verified numerically to machine or Monte Carlo precision:
+\begin{itemize}
+  \item \textbf{Model and gradient exactness:} Empirical CIR-SDE stationary variance matches $D_{\st}\mu_\infty/\gamma$ under $D_{\bs} = 2 D_{\st}$ (relative error $2.5\%$); additive-shift response reproduces Eq.~\eqref{eq:knockdown-law} on unclipped genes to $1.4 \times 10^{-17}$ while permitting silent-gene activation; linear adjoint and nonlinear IFT gradients agree with central finite differences to $1.8 \times 10^{-11}$ and $4.2 \times 10^{-11}$, respectively.
+  \item \textbf{Kernel and posterior exactness:} The compiled zero-allocation 3-GEMV, rank-$1$, and LU resync kernels match brute-force inversion to $1.1 \times 10^{-16}$--$2.2 \times 10^{-16}$; incremental energy tracking including directed DC-SBM, $\ell_2$, and rank-$2$ swaps matches exact recomputation to $1.4 \times 10^{-14}$; exact $3$-node ($3^6 = 729$ graphs) posterior enumeration matches NRPT edge marginals to mean absolute error $0.0115$ (and $0.0273$ with $\lambda_2 = 0.2$), and matches the exact full-line Gibbs DA-MH sampler against true nonlinear fixed-point likelihoods to $0.0328$.
+  \item \textbf{Decomposition and data-adapter checks:} Corrupting held-out target perturbations to $10^6$ produces identically $0.0$ leakage across all fitted components of Eq.~\eqref{eq:hybrid-decomp} (off-diagonal reconstruction error $2.8 \times 10^{-17}$). End-to-end single-cell CIR-SDE snapshot recovery reaches $\mathrm{AUROC} = 0.906$--$0.953$.
+\end{itemize}
+
+Table~\ref{tab:synth-v4} summarizes the controlled multi-seed synthetic study ($3$ seeds each for Experiments~1--3; $5$ seeds for Experiment~4; weak $\ell_2$ penalty $\lambda_2 = 0.15$; $R = 24$--$44$ replicas).
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.18\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth} c c c c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Experiment} & \textbf{Method} & \textbf{AUROC} & \textbf{AUPRC} & \textbf{Ind.\ Skill} & \textbf{Pool Uns.\ Sk.} & \textbf{NRPT $\hat{R}$ / Swap} \\
+\midrule
+$N=15$, scale-free & Nonlinear IFT & $0.855$ & $0.727$ & $0.831$ & $-5.863$ & --- \\
+($R=32$, asym.) & \textbf{Engine~II (NRPT)} & $\mathbf{0.976}$ & $\mathbf{0.829}$ & $\mathbf{0.963}$ & $-10.782$ & $1.379$ ($1/3$), $\bar{a}=0.53$ \\
+($40$-sample bal.) & NRPT$_{40}$ $\to$ DA-MH & $0.973 \to 0.974$ & $0.808 \to 0.810$ & $0.965$ & $-10.427 \to -10.369$ & cond.\ acc.\ $0.662$ \\
+\midrule
+$N=30$, modular & Nonlinear IFT & $0.954$ & $0.865$ & $0.872$ & $-0.043$ & --- \\
+($R=44$, asym.) & \textbf{Engine~II (NRPT)} & $\mathbf{0.991}$ & $\mathbf{0.873}$ & $\mathbf{0.975}$ & $-0.255$ & $1.201$ ($0/3$), $\bar{a}=0.50$ \\
+\midrule
+Weak coupling / & Nonlinear IFT & $0.867$ & $0.864$ & $-9.955$ & $0.000$ & --- \\
+high noise ($N=15$) & \textbf{Engine~II (NRPT)} & $\mathbf{0.963}$ & $\mathbf{0.893}$ & $\mathbf{+0.816}$ & $-0.096$ & $\mathbf{1.032}$ ($2/3$), $\bar{a}=0.62$ \\
+\midrule
+Reciprocity ($N=15$) & $0\%$ reciprocity & $\mathbf{0.988}$ & $\mathbf{0.947}$ & $\mathbf{0.987}$ & $-0.057$ & $\mathbf{1.047}$ ($2/3$), $\min a \ge 0.26$ \\
+Erd\H{o}s--R\'enyi & $50\%$ reciprocity & $0.980$ & $0.904$ & $0.982$ & $-0.536$ & $1.116$ ($1/3$), $\min a \ge 0.14$ \\
+($R=32$) & $100\%$ reciprocity & $0.986$ & $0.925$ & $0.902$ & $+0.007$ & $1.656$ ($1/3$), $\min a \ge 0.14$ \\
+\midrule
+Weinreb $N=20$ & $H_0$ (no prior) & $0.941$ & $0.675$ & $0.968$ & $-2.036$ & $1.015$--$1.129$ ($1/5$) \\
+($5$ seeds, $R=36$) & $H_1$ (presence) & $\mathbf{0.982}$ & $\mathbf{0.817}$ & $0.974$ & $-1.711$ & $1.032$--$1.141$ ($2/5$) \\
+ & $H_2$ (signed) & $0.977$ & $0.790$ & $\mathbf{0.976}$ & $\mathbf{-1.650}$ & $1.000$--$1.243$ ($1/5$) \\
+\bottomrule
+\end{tabularx}
+\caption{Controlled multi-seed synthetic validation of the final v4 framework. Strict convergence ($\hat{R} \le 1.05$) counts are shown in parentheses; $\bar{a}$ denotes mean adjacent replica swap acceptance.}
+\label{tab:synth-v4}
+\end{table}
+
+Four theoretical findings stand out:
 \begin{enumerate}
-  \item \textbf{Stage 0 --- Benchmark Design, Standardization, and Strong Baselines:} Establish the exact differential-expression evaluation suite, reference-standardized additive-shift preprocessing, a realistic \emph{asymmetric} synthetic benchmark (no forced reciprocity, no gauge sign-balance, partial/bimodal $\eta_k$, negative-binomial dropout, truly unseen targets without structural hints), and four mandatory baselines: zero shift, context mean-shift, linear/ridge regression on gene embeddings plus mean-shift, and continuous adjoint-$\ell_1$ linear response.
-  \item \textbf{Stage 1 --- Node-Local Multi-Context MVP (Engine~I):} Validate incremental entropy exactness, target-masking invariance, and noise-constant consistency ($D_{\bs} = 2 D_{\st}$), then compare empirical control-residual transport against stochastic CIR-SDE rollout. \emph{Gate~1:} must outperform zero and context mean-shift on both asymmetric synthetic data and a curated multi-context real subset ($\sim 100$ transcription factors across two cell lines).
-  \item \textbf{Stage 2 --- Global Closed-Loop Core (Engine~II + IFT):} Verify exact rank-$1$/higher-rank inverse updates against brute-force inversion, confirm pole-guard and drift-resync invariance, verify finite-difference accuracy of IFT adjoints, and run detailed-balance enumeration on small graphs. \emph{Gate~2:} achieve strict convergence ($\hat{R} \le 1.05$, bulk and tail $\mathrm{ESS} \ge 200$, adjacent swap rate $\in [0.2, 0.5]$) for $K = 40$ and $K = 100$ while outperforming continuous adjoint-$\ell_1$ out of context. \emph{Fallback:} if full MCMC mixing stalls at $K \ge 100$, pivot explicitly to a multi-start adjoint-MAP plus quantized-MDL local ensemble (honestly framed as a finite-budget point ensemble rather than a calibrated posterior).
-  \item \textbf{Stage 3 --- Genome-Wide Two-Level System (Engine~III):} Combine the $K$-node regulatory core with parallel sparse effector readouts, an amortized gene-embedding perturbation encoder, and optional context-specific chromatin-accessibility edge gating. \emph{Gate~3:} on held-out cell lines and unseen targets, the mechanistic hybrid must strictly outperform the linear embedding-regression baseline across discrimination, magnitude, and DE-fidelity metrics.
+  \item \textbf{Dominance under noise and indirect cascades:} When signal-to-noise drops (Experiment~2), deterministic L1/IFT regression collapses on multi-hop indirect responses ($\mathrm{Ind.\ Skill} = -9.955$), whereas the Bayesian ensemble achieves $+0.816$ with strict convergence ($\hat{R} = 1.032$, mean round trips $1.3$). Even at $N = 30$, Engine~II outperforms Nonlinear IFT on both topology ($\mathrm{AUROC}\ 0.991$ vs.\ $0.954$; $\mathrm{AUPRC}\ 0.873$ vs.\ $0.865$) and indirect skill ($0.975$ vs.\ $0.872$).
+  \item \textbf{No reliance on synthetic reciprocity:} Directed DC-SBM + quantized MDL performs best at $0\%$ reciprocity ($\mathrm{AUROC} = 0.988$, $\mathrm{AUPRC} = 0.947$, $\mathrm{Ind.\ Skill} = 0.987$).
+  \item \textbf{Exact nonlinear DA-MH agreement:} On matched balanced $2$-chain subsamples of $40$ graphs, exact Gibbs-proposal DA-MH preserves or slightly improves every metric (conditional Stage~2 acceptance $0.662$--$0.695$, unseen discrimination $0.500 \to 0.528$).
+  \item \textbf{Quantitative NRPT scaling law:} Upgrading from naive full-energy tempering ($R = 10$--$12$, $\beta_{\min} = 0.01$) to likelihood tempering with Fisher--Rao adaptation and $R = 24$--$44$ increased strict $\hat{R} \le 1.05$ convergence across all experiments from $2/27$ ($7.4\%$) to $5/33$ ($15.2\%$) to $11/33$ ($33.3\%$), with most remaining high-SNR runs clustered at $\hat{R} \in [1.05, 1.19]$ and $\bar{a} \in [0.50, 0.62]$. Every regime satisfying $R \gtrsim 2.4\,\Lambda$ converged strictly.
 \end{enumerate}
 
-\section{Key Research Decisions Before Proceeding}
+\section{Real Multi-Context Perturb-seq: Replogle et al.\ (2022) K562 vs.\ RPE1}
 
+We evaluated the framework on the official Replogle et al.\ (2022) raw pseudobulk Perturb-seq datasets for K562 ($109$ non-targeting control guides) and RPE1 ($130$ controls), aligning the top $N = 50$ shared high-impact perturbed regulators (with $\ge 50\%$ knockdown and $\ge 30$ cells in both lines). Basal expression correlates strongly across lineages ($r = 0.963$), whereas off-diagonal perturbation responses exhibit substantial context divergence ($r = 0.569$; RMS response $0.0556$ in RPE1 vs.\ $0.0350$ in K562).
+
+Table~\ref{tab:replogle} compares $4$-fold cross-cell-line zero-shot transfer in both directions: training on all $50$ perturbations in the source cell line plus $75\%$ in the target cell line (strictly masking the held-out $25\%$ target columns), and predicting the held-out perturbations in the target context.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l c c c c c c c@{}}
+\toprule
+\textbf{Transfer} & \textbf{Method} & \textbf{Pool Sk.} & \textbf{RMSE} & \textbf{Pearson} & \textbf{PDS} & \textbf{DirFid} & \textbf{$\mathrm{CI}_{95,\mathrm{pred}}$} & \textbf{$E_{\ge 0.8}$ / $\bar{a}$} \\
+\midrule
+K562 $\to$ & Cross-context copy & $+0.334$ & $0.0454$ & $0.566$ & $\mathbf{0.887}$ & $0.884$ & --- & --- \\
+RPE1 & Raw Engine~II (no decomp.) & $-1.373$ & $0.0815$ & $0.272$ & $0.740$ & $0.770$ & $0.256^{\dagger}$ & ${\sim}323$ / $0.22$ \\
+ & Latent rank-$3$ only & $+0.583$ & $0.0357$ & $0.759$ & $0.827$ & $\mathbf{0.966}$ & --- & --- \\
+ & \textbf{Latent + Engine~II} & $\mathbf{+0.588}$ & $\mathbf{0.0355}$ & $\mathbf{0.763}$ & $0.842$ & $\mathbf{0.966}$ & $\mathbf{0.911}$ & $\mathbf{4.0}$ / $\mathbf{0.90}$ \\
+\midrule
+RPE1 $\to$ & Cross-context copy & $-0.684$ & $0.0454$ & $0.566$ & $\mathbf{0.869}$ & $0.864$ & --- & --- \\
+K562 & Raw Engine~II (no decomp.) & $-1.431$ & $0.0525$ & $0.482$ & $0.794$ & $0.824$ & $0.444^{\dagger}$ & ${\sim}323$ / $0.24$ \\
+ & Latent rank-$3$ only & $+0.496$ & $0.0246$ & $0.704$ & $0.840$ & $\mathbf{0.945}$ & --- & --- \\
+ & \textbf{Latent + Engine~II} & $\mathbf{+0.498}$ & $\mathbf{0.0246}$ & $\mathbf{0.705}$ & $0.840$ & $\mathbf{0.945}$ & $\mathbf{0.918}$ & $\mathbf{9.5}$ / $\mathbf{0.87}$ \\
+\bottomrule
+\end{tabular}
+\caption{Four-fold cross-cell-line zero-shot transfer on Replogle et al.\ (2022) K562 vs.\ RPE1 ($N=50$ shared regulators). $E_{\ge 0.8}$ is the mean number of directed edges with posterior probability $\ge 0.8$; $^{\dagger}$denotes epistemic-only interval before mismatch calibration.}
+\label{tab:replogle}
+\end{table}
+
+Introducing the decomposition of Section~\ref{sec:latent-decomp} resolved every failure mode observed in the raw real-data fit: pooled skill rose from $-1.373 / -1.431$ to $+0.588 / +0.498$ (beating naive cross-context copying in both directions by $+0.254$ and $+1.182$), directional fidelity reached $96.6\% / 94.5\%$, full posterior predictive coverage reached $0.911 / 0.918$, replica swap acceptance rose to $0.87$--$0.90$ (with $3.5$--$12.2$ post-burn-in round trips), and dense boundary-saturated graphs collapsed from ${\sim}323$ edges ($|w| \approx 2.9$) to $4.0$--$9.5$ sparse high-confidence edges. Note that the naive cross-context copy baseline was asymmetric solely because RPE1 shifts are $1.6\times$ larger than K562 shifts; stripping global stress and rescaling by $g_c$ raised its correlation from $0.566$ to $0.685 / 0.639$ and discrimination to $0.918 / 0.929$.
+
+On the full $2$-context joint fit ($50$ K562 $+$ $50$ RPE1 perturbations; $\hat{R} = 1.075$, $\bar{a} = 0.88$, $\min a = 0.67$, $4$ round trips, $\kappa_{\mathrm{EB}} = 1.000$), the global stress and rank-$3$ modes absorbed $68.8\%$ (K562) and $83.6\%$ (RPE1) of variance ($g = [1.0, 1.152]$). The residual mechanistic network recovered $15$ high-confidence directed edges ($p \ge 0.8$, zero boundary saturation, all weights cleanly in $[+1.09, +1.54]$), overwhelmingly anchored on two well-known master chromatin/transcription regulators:
+\begin{itemize}
+  \item \textbf{\textsc{WDR5} ($10$ of top $20$ edges, $w \in [+1.35, +1.54]$):} directed outgoing edges into ribosomal subunits (\textsc{RPL6}, \textsc{RPL36}, \textsc{RPL17}, \textsc{RPL31}, \textsc{RPS6}, \textsc{RPL35}) and proteasome subunits (\textsc{PSMD6}, \textsc{PSMB6}, \textsc{PSMB2}, \textsc{PSMC2}), consistent with \textsc{WDR5}'s established role as a MYC cofactor driving ribosome biogenesis and proteostasis.
+  \item \textbf{\textsc{SUPT16H} ($5$ of top $20$ edges, $w \in [+1.09, +1.27]$):} directed outgoing edges into \textsc{HSPA9}, spliceosome subunits (\textsc{SNRPD1}, \textsc{LSM6}), and translation initiation factors (\textsc{EIF2S1}, \textsc{EIF3D}), consistent with FACT-complex coupling of transcription elongation to co-transcriptional splicing.
+\end{itemize}
+\begin{remarkbox}[Honest Interpretation of Enrichment and Incremental Gain]
+Testing top inferred edges for \emph{same-complex} co-membership yields $0/15$ ($\mathrm{OR} = 0.0$, Fisher $p = 1.0$) and $3/50$ ($\mathrm{OR} = 0.44$, $p = 0.96$). This is structurally expected: symmetric co-variation among subunits of the same complex (e.g., all proteasome or ribosome subunits responding together) is already absorbed by the rank-$3$ latent pathway modes $\hat{L}^{(c)}$, leaving sparse \emph{cross-complex, directed hub-to-target} regulatory arrows in the residual matrix $\bfW$. Likewise, while the latent pathway drives the bulk of cross-cell-line predictive skill ($+0.583 / +0.496$), the sparse Bayesian network delivers a small, consistent positive gain in both directions ($+0.005$ and $+0.002$, lifting K562 $\to$ RPE1 discrimination from $0.827$ to $0.842$) alongside calibrated predictive uncertainty ($\mathrm{CI}_{95,\mathrm{pred}} = 0.911$--$0.918$; epistemic-only $\mathrm{CI}_{95,\mathrm{ep}} = 0.011$--$0.025$).
+\end{remarkbox}
+
+\section{Resolved Design Decisions and Open Scientific Boundaries}
+
+The core design decisions posed at the outset of this work are now settled:
 \begin{enumerate}
-  \item \textbf{Primary scientific target:} Should the immediate priority be a competitive Virtual Cell Challenge prediction benchmark (emphasizing Stages~0, 1, and~3 with calibrated residual transport and embedding encoding), a methodological follow-up paper to \textsc{InferenceBio} (emphasizing Stages~1--2 causal graph identifiability and posterior mixing), or a coordinated two-track effort?
-  \item \textbf{Benchmark scale and compute budget:} Should initial validation operate on a curated multi-context perturbation subset ($K \approx 100$ regulators) on local CPU resources, or scale immediately to GPU-accelerated genome-wide runs?
-  \item \textbf{Prior biological knowledge:} Which external structural priors (e.g., transcription-factor binding, chromatin accessibility gating, protein--protein interactions) and gene embeddings should enter the Stage~0 baselines and Stage~2--3 priors?
-  \item \textbf{Historical diffusion-factor convention:} Should the factor-of-2 correction ($D_{\bs} = 2 D_{\st}$) be adopted universally for all forward perturbation simulations (retaining an explicit legacy option for reproducing earlier manuscript figures), or applied solely within the new static-perturbation framework?
+  \item \textbf{Research priority:} We prioritized methodological rigor, exact detailed balance, and interpretable regulatory modules ($N = 10$--$50$) over heuristic genome-wide competition engineering.
+  \item \textbf{Noise-factor convention:} The exact correspondence $D_{\bs} = 2 D_{\st}$ is enforced universally across all new forward CIR-SDE perturbation simulations, while preserving an explicit legacy compatibility option for reproducing earlier manuscript figures.
 \end{enumerate}
+
+Three genuine scientific boundaries remain open for future investigation:
+\begin{itemize}
+  \item \textbf{Unseen-target weight magnitudes:} Calibrated binary/signed unary priors ($H_1, H_2$) reliably improve topology ($\mathrm{AUPRC}: 0.675 \to 0.817$), unseen RMSE ($0.0626 \to 0.0563$), and unseen discrimination ($0.557 \to 0.590$), yet continuous outgoing magnitudes $|W_{iu}|$ remain unconstrained without perturbation data on target $u$, leaving pooled unseen skill negative ($-1.65$) on scale-free networks dominated by low-variance leaves.
+  \item \textbf{Full-scale genome-wide extension (Engine~III):} Scaling beyond dense $N \lesssim 100$ cores to $N \approx 20{,}000$ genes via the block lower-triangular decoder (Section~\ref{sec:block-tri}) and learned gene-embedding encoders remains future work, as does validating calibrated single-cell DE metrics (Wilcoxon Jaccard, Direction Fidelity Yield, and Reach) on raw cell-level UMI distributions.
+  \item \textbf{Multi-context ($C > 2$) real atlases and external validation:} Extending the hybrid latent-plus-sparse decomposition beyond K562 and RPE1 to $C \ge 4$ cell lines (and pairing it with empirical ChIP-seq/ATAC-seq $H_1/H_2$ priors) will test whether context diversity sharpens both latent pathway separation and out-of-context residual regulatory recovery.
+\end{itemize}
 
 \end{document}

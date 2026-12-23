@@ -1,0 +1,34 @@
+\contentsline {part}{I\hspace {1em}Theoretical Foundations of InferenceBio}{2}{part.1}%
+\contentsline {section}{\numberline {1}The Generative Stochastic Dynamical System}{2}{section.1}%
+\contentsline {section}{\numberline {2}The Onsager--Machlup Path-Integral Likelihood}{3}{section.2}%
+\contentsline {section}{\numberline {3}Non-Parametric Minimum Description Length (MDL) Prior}{3}{section.3}%
+\contentsline {section}{\numberline {4}Global Kinetics, Posterior Ensembles, and Scaling Boundaries}{4}{section.4}%
+\contentsline {part}{II\hspace {1em}Framing the Virtual Cell Challenge: Problems \& Limits}{4}{part.2}%
+\contentsline {section}{\numberline {5}Problem 1: Unobserved Time Series, Ergodicity, and Spectral Collapse}{4}{section.5}%
+\contentsline {section}{\numberline {6}Problem 2: Fundamental Non-Identifiability of Static Snapshots (Weinreb et al., 2018)}{6}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Probability Current, Gradient Forces, and Solenoidal (Curl) Flow}{6}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Explicit Proof in the Linear-Gaussian Limit (and a 2-Gene Example)}{6}{subsection.6.2}%
+\contentsline {section}{\numberline {7}Problem 3: Biophysical Scale and Benchmark Calibration}{7}{section.7}%
+\contentsline {section}{\numberline {8}Problem 4: Pitfalls Revealed by Prior Static-Inference Benchmarks}{8}{section.8}%
+\contentsline {part}{III\hspace {1em}Proposed Mathematical Approach}{8}{part.3}%
+\contentsline {section}{\numberline {9}Detailed Derivation: From the CIR-SDE Fixed Point to Cross-Context Linear Response}{9}{section.9}%
+\contentsline {paragraph}{Passage 1 --- Unperturbed fixed point and basal saturation $b_i^{(c)}$.}{9}{paragraph*.1}%
+\contentsline {paragraph}{Passage 2 --- Sigmoid derivative as local transcriptional susceptibility.}{9}{paragraph*.2}%
+\contentsline {paragraph}{Passage 3 --- Eliminating the unknown drive $I_i^{(c)}$ (zero-shot cross-context closure).}{10}{paragraph*.3}%
+\contentsline {paragraph}{Passage 4 --- First-order Taylor expansion and the Jacobian matrix.}{10}{paragraph*.4}%
+\contentsline {paragraph}{Passage 5 --- Transformation to relative perturbations (exact equivalence to PREI).}{10}{paragraph*.5}%
+\contentsline {paragraph}{Passage 6 --- The resolvent (Green's function) $\mathbf {G}^{(c)}$ and eliminating unknown forcing $\tilde {u}_k$.}{11}{paragraph*.6}%
+\contentsline {paragraph}{Passage 7 --- Uniform cross-context stability via diagonal similarity.}{12}{paragraph*.7}%
+\contentsline {section}{\numberline {10}Dynamic Range and the Silent-Gene Singularity}{12}{section.10}%
+\contentsline {section}{\numberline {11}Closed-Loop Inference, Structural Priors, and Hub Stability}{13}{section.11}%
+\contentsline {section}{\numberline {12}Strong Nonlinearity and the Linear-Closure Gap}{14}{section.12}%
+\contentsline {section}{\numberline {13}Unobserved Global Cell States: Low-Rank Pathway + Sparse Mechanistic Decomposition}{15}{section.13}%
+\contentsline {section}{\numberline {14}Genome-Wide Scaling ($N \approx 20{,}000$) and Calibrated Single-Cell Prediction}{16}{section.14}%
+\contentsline {section}{\numberline {15}Alternative Mathematical Formulations Considered}{16}{section.15}%
+\contentsline {part}{IV\hspace {1em}Proposed Algorithmic and Computational Framework}{17}{part.4}%
+\contentsline {section}{\numberline {16}Locality Structure and Why Two Complementary Inference Engines Are Needed}{17}{section.16}%
+\contentsline {section}{\numberline {17}Comparative Pros and Cons Summary}{19}{section.17}%
+\contentsline {part}{V\hspace {1em}Empirical Validation and Open Boundaries}{19}{part.5}%
+\contentsline {section}{\numberline {18}Mathematical Verification and Multi-Seed Synthetic Study}{19}{section.18}%
+\contentsline {section}{\numberline {19}Real Multi-Context Perturb-seq: Replogle et al.\ (2022) K562 vs.\ RPE1}{21}{section.19}%
+\contentsline {section}{\numberline {20}Resolved Design Decisions and Open Scientific Boundaries}{22}{section.20}%
